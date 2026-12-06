@@ -1,0 +1,16 @@
+{
+  "start": "2026-11-22",
+  "end": "2026-12-05",
+  "source": "https://data.cityofnewyork.us/resource/erm2-nwe9.json",
+  "modelSha256": "a9b8965facb35ba70ff722259de4d77dfb5f4e7bbe0be0f004e7cc0a7415e3ed",
+  "snapshotSha256": "124472200372375e6930859a03afbc44186da858b1c96df1b04a0d1a1c97800a",
+  "total": 131955,
+  "seen": 131879,
+  "seenCorrect": 129934,
+  "modelCorrect": 129976,
+  "routedCorrect": 129948,
+  "unseen": 76,
+  "unseenCorrect": 42,
+  "eligible": 131955,
+  "missing": 0
+}

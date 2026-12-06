@@ -1,0 +1,1 @@
+ALTER TABLE `complaints` ADD `model_version` text DEFAULT 'keyword-rules' NOT NULL;

@@ -1,0 +1,23 @@
+import type { Metadata } from "next";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "Civic Signal | Complaint triage",
+  description: "A practical intake and triage workspace for city service requests.",
+  icons: {
+    icon: "/civic-favicon.png",
+    shortcut: "/civic-favicon.png",
+  },
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="en">
+      <body className="antialiased">{children}</body>
+    </html>
+  );
+}
