@@ -2,6 +2,9 @@
 
 A first version of a civic complaint intake and triage platform. Staff can submit reports, review routing suggestions and possible duplicates, correct categories, and move reports through a simple status workflow.
 
+For a complete explanation of the architecture, ML evaluation, DevOps setup, limitations, and interview questions, read the [project and interview guide (PDF)](docs/Civic-Signal-Project-Guide.pdf).
+To regenerate it after updating the project, install `reportlab` and run `python scripts/generate-project-guide.py`.
+
 ## Current scope
 
 - Staff workspace with durable reports in PostgreSQL.
