@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import { CATEGORIES } from "../lib/triage";
 import { RoutingDemo } from "./routing-demo";
+import { DevOps } from "./devops";
 
 type Complaint = { id: string; title: string; description: string; address: string; borough: string; category: string; suggestedCategory: string; confidence: number; modelVersion: string; status: string; duplicateOf: string | null; createdAt: string };
 const boroughs = ["Bronx", "Brooklyn", "Manhattan", "Queens", "Staten Island"];
@@ -114,7 +116,7 @@ export default function Home() {
   return <div className="app-shell">
     <aside className="sidebar">
       <a className="brand" href="#overview">
-        <img src="/civic-signal.png" width="48" height="48" alt="" />
+        <Image src="/civic-signal.png" width={48} height={48} alt="" />
         <span>Civic Signal</span>
       </a>
       <nav aria-label="Workspace navigation">
@@ -122,6 +124,7 @@ export default function Home() {
         <a className="nav-item nav-overview" href="#overview"><span aria-hidden="true">▦</span> Overview</a>
         <a className="nav-item nav-queue" href="#queue"><span aria-hidden="true">▤</span> Reports</a>
         <a className="nav-item nav-model" href="#model"><span aria-hidden="true">◇</span> Model</a>
+        <a className="nav-item nav-devops" href="#devops"><span aria-hidden="true">⌘</span> DevOps</a>
       </nav>
       <div className="sidebar-bottom"><span className="region-mark" aria-hidden="true">◎</span><div><strong>New York City</strong><br />311 service desk</div></div>
     </aside>
@@ -175,6 +178,7 @@ export default function Home() {
           </section>
         </div>
         <RoutingDemo />
+        <DevOps />
       </div>
     </main>
     <dialog ref={dialog} className="modal" aria-labelledby="form-title" onClose={() => setShowForm(false)} onCancel={(event) => { if (busy) event.preventDefault(); }}><div className="modal-head"><div><h2 id="form-title">New service report</h2><p>Describe the issue so it can be routed to the right team.</p></div><button className="close-btn" aria-label="Close form" disabled={busy} onClick={() => setShowForm(false)}>×</button></div><form className="form-body" onSubmit={submit}><div><label htmlFor="title">Issue title</label><input id="title" autoFocus required minLength={5} maxLength={120} placeholder="e.g. Pothole near crosswalk" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></div><div><label htmlFor="description">Description</label><textarea id="description" required minLength={10} maxLength={2000} placeholder="What happened? Include details that will help a city team locate and assess the issue." value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></div><div className="form-row"><div><label htmlFor="address">Street address</label><input id="address" required minLength={5} maxLength={200} placeholder="e.g. 125 5th Avenue" value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></div><div><label htmlFor="borough">Borough</label><select id="borough" value={form.borough} onChange={(event) => setForm({ ...form, borough: event.target.value })}>{boroughs.map((borough) => <option key={borough}>{borough}</option>)}</select></div></div>{error && <p className="error" role="alert">{error}</p>}<div className="form-actions"><button type="button" className="secondary-btn" disabled={busy} onClick={() => setShowForm(false)}>Cancel</button><button type="submit" className="primary-btn" disabled={busy}>{busy ? "Submitting…" : "Submit report"}</button></div></form></dialog>

@@ -22,6 +22,10 @@ npm run dev
 
 The complaints table is created on the first database request. On Vercel, import the repository as one Next.js project with root directory `./`, connect a PostgreSQL database, and provide `DATABASE_URL` in the project environment variables. The `ml` directory contains training scripts and does not need its own deployment.
 
+## DevOps and deployment
+
+The portal's DevOps section shows the source → CI → Vercel → Neon path and includes an on-demand database health check at `/api/health`. GitHub Actions runs `npm ci`, lint, and a production build for pushes and pull requests. Vercel deploys `main` independently of that workflow; CI is not a required deployment gate. See the [operations guide](docs/operations.md) for setup, verification, troubleshooting, rollback, and honest interview talking points.
+
 ## Trained complaint routing
 
 The portal runs a TF-IDF logistic regression classifier in the API. Features are words and character trigrams from the issue text. The model was trained on the [NYC 311 Kaggle snapshot](https://www.kaggle.com/datasets/samyakrajbayar/nyc-311-service-requests). Complaint types supply the target categories. Only the descriptor supplies model input. The feature set excludes locations, closure notes, and other outcome fields.
