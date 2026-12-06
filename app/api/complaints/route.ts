@@ -7,7 +7,7 @@ import { routeComplaint } from "../../../lib/routing-model";
 
 export async function GET() {
   try {
-    const rows = await getDb().select().from(complaints).orderBy(desc(complaints.createdAt)).limit(200);
+    const rows = await (await getDb()).select().from(complaints).orderBy(desc(complaints.createdAt)).limit(200);
     return Response.json({ complaints: rows });
   } catch (error) {
     return Response.json({ error: String(error) }, { status: 500 });
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
       return Response.json({ error: "Please provide a title, description, valid NYC borough, and street address." }, { status: 400 });
     }
     const suggestion = routeComplaint(`${title} ${description}`);
-    const db = getDb();
+    const db = await getDb();
     const recent = await db.select().from(complaints).orderBy(desc(complaints.createdAt)).limit(200);
     const candidate = recent.map((item) => ({ item, score: duplicateScore({ title, description, address, borough }, item) })).sort((a, b) => b.score - a.score)[0];
     const duplicateOf = candidate && candidate.score >= 0.65 ? candidate.item.id : null;
@@ -52,7 +52,7 @@ export async function PATCH(request: Request) {
     if (!id || !["new", "review", "progress", "resolved"].includes(status) || !CATEGORIES.includes(category as typeof CATEGORIES[number])) {
       return Response.json({ error: "Invalid update." }, { status: 400 });
     }
-    const [complaint] = await getDb().update(complaints).set({ status, category, updatedAt: new Date().toISOString() }).where(eq(complaints.id, id)).returning();
+    const [complaint] = await (await getDb()).update(complaints).set({ status, category, updatedAt: new Date().toISOString() }).where(eq(complaints.id, id)).returning();
     if (!complaint) return Response.json({ error: "Complaint not found." }, { status: 404 });
     return Response.json({ complaint });
   } catch (error) {

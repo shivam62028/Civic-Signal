@@ -4,7 +4,7 @@ A first version of a civic complaint intake and triage platform. Staff can submi
 
 ## Current scope
 
-- Private staff workspace with durable reports in Cloudflare D1.
+- Staff workspace with durable reports in PostgreSQL.
 - NYC borough and address entry, category suggestion, duplicate flag, search, and status filter.
 - Human review of every routing suggestion before dispatch. No city agency integration yet.
 - Trained routing with keyword fallback and similarity rules for possible duplicates.
@@ -12,15 +12,15 @@ A first version of a civic complaint intake and triage platform. Staff can submi
 
 ## Run locally
 
+Set `DATABASE_URL` to a PostgreSQL connection string in `.env.local`, then run:
+
 ```powershell
 npm ci
-npm run db:generate
 npm run build
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_even_karma.sql
 npm run dev
 ```
 
-Apply each migration in the drizzle directory in order using the D1 command. The hosted deployment applies committed migrations automatically.
+The complaints table is created on the first database request. On Vercel, import the repository as one Next.js project with root directory `./`, connect a PostgreSQL database, and provide `DATABASE_URL` in the project environment variables. The `ml` directory contains training scripts and does not need its own deployment.
 
 ## Trained complaint routing
 
