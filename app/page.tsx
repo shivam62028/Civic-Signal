@@ -135,19 +135,29 @@ export default function Home() {
       </header>
       <div className="content">
         <section className="heading-row" aria-labelledby="dashboard-title">
+          <div className="hero-backdrop" aria-hidden="true">SIGNAL</div>
           <div className="hero-content">
-            <div className="hero-label"><span aria-hidden="true" /> NYC SERVICE REQUESTS</div>
-            <h1 id="dashboard-title">Complaint triage</h1>
-            <p className="subtitle">Review incoming reports, confirm routing, and track progress.</p>
+            <div className="hero-label"><span aria-hidden="true" /> A CLEARER VIEW OF THE CITY</div>
+            <h1 id="dashboard-title">Every report<br /><em>moves the city</em><br />forward.</h1>
+            <p className="subtitle">See what needs attention. Route complaints with trained ML, review the details, and keep every issue moving.</p>
+            <div className="hero-actions"><a className="hero-primary" href="#queue">Explore reports <span aria-hidden="true">↗</span></a><a className="hero-secondary" href="#model">See how routing works <span aria-hidden="true">→</span></a></div>
+            <div className="hero-footnote"><span className="hero-footline" /> NEW YORK CITY / SERVICE REQUESTS</div>
           </div>
-          <div className="city-art" aria-hidden="true">
-            <div className="city-platform">
-              <i className="city-block block-one" /><i className="city-block block-two" />
-              <i className="city-block block-three" /><i className="city-block block-four" />
-              <i className="city-block block-five" />
+          <div className="hero-scene" aria-hidden="true">
+            <div className="scene-aura" />
+            <div className="scene-orbit orbit-one" /><div className="scene-orbit orbit-two" />
+            <div className="scene-floor">
+              <div className="scene-street street-one" /><div className="scene-street street-two" />
+              <div className="scene-building building-one" /><div className="scene-building building-two" />
+              <div className="scene-building building-three" /><div className="scene-building building-four" />
+              <div className="scene-building building-five" /><div className="scene-building building-six" />
             </div>
-            <div className="signal-beacon"><i /></div>
+            <div className="scene-pin"><span>!</span></div>
+            <div className="scene-card card-road"><span className="scene-card-icon">▰</span><span>ROAD CONDITION<small>Priority routing</small></span><b>01</b></div>
+            <div className="scene-card card-water"><span className="scene-card-icon">◈</span><span>WATER & SEWER<small>Needs review</small></span><b>02</b></div>
+            <div className="scene-caption">CITY SYSTEM / LIVE TRIAGE</div>
           </div>
+          <div className="hero-bottom" aria-hidden="true"><span>01 / 04</span><span>SCROLL TO EXPLORE ↓</span></div>
         </section>
         {notice && <div className="notice" role="status">{notice} <button onClick={() => setNotice("")} aria-label="Dismiss notice">×</button></div>}
         {error && !showForm && <p className="error" role="alert">{error}</p>}
