@@ -3,8 +3,8 @@ import "./globals.css";
 import "leaflet/dist/leaflet.css";
 
 export const metadata: Metadata = {
-  title: "Civic Signal | Complaint triage",
-  description: "A practical intake and triage workspace for city service requests.",
+  title: "Civic Signal | City service reports",
+  description: "Residents report neighbourhood issues; workers review and resolve city service requests.",
   icons: {
     icon: "/civic-favicon.png",
     shortcut: "/civic-favicon.png",

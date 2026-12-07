@@ -1,6 +1,14 @@
 # Civic Signal
 
-A civic complaint intake and triage platform. Staff can inspect the city map, submit reports, review routing suggestions and possible duplicates, correct categories, and move reports through a status workflow.
+A civic complaint intake and triage platform with two distinct views. Residents file and track complaints at `/`; workers review, reclassify, and resolve reports at `/worker`.
+
+## Resident and worker flows
+
+- **Resident portal (`/`)**: describe the issue, check the address on the map, submit the complaint, save the reference ID, and look up its status. Residents do not see the worker queue or its resolution controls.
+- **Worker workspace (`/worker`)**: review incoming reports, inspect ML routing and map evidence, filter the queue, update categories, and move reports through review, progress, and resolution. The interview demo lives here.
+- **Status API (`/api/track/[id]`)**: returns only the title, borough, category, status, and timestamps for a known report reference.
+
+The current split is a product and UI boundary. It is **not worker authentication**: `/worker` and the existing complaints API still need staff identity checks before use by a real city team. This repository is an interview prototype, not an authorized municipal service.
 
 ## Map and location checks
 
@@ -23,7 +31,7 @@ To regenerate it after updating the project, install `reportlab` and run `python
 
 ## Interview walkthrough
 
-1. Click **Launch interview demo** on the homepage. Six sample reports use the same routing API as the model lab. Demo edits stay in the current page and reset on exit or reload.
+1. Show the resident portal at `/`: check a sample address, explain the map evidence, and point out the report reference and tracking flow. Open `/worker`, then click **Launch interview demo**. Six sample reports use the same routing API as the model lab. Demo edits stay in the current page and reset on exit or reload.
 2. Open the preselected duplicate and follow **Open matching report**. Show the assigned category, the original suggestion, and why the report was flagged.
 3. Change a category or mark a report resolved. Use the queue filters, then scroll to **Queue insights** to see how the totals change.
 4. In **Model**, compare the trained classification, keyword matches, and intake decision. Discuss the **98.50%** overall result together with the **42 of 76** correct predictions on previously unseen descriptions.
