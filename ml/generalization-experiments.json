@@ -1,0 +1,102 @@
+{
+  "datasetSha256": "3a38613b614b5a03a9a1cb114705e4db255fc79943646a721c54a03cc129ed6b",
+  "evaluation": "Five folds grouped by normalized descriptor, seed 42. Candidate selection results are development estimates, not a fresh independent test.",
+  "experiments": [
+    {
+      "features": "char_wb",
+      "method": "linear",
+      "C": 1,
+      "accuracy": 0.7341,
+      "macroF1": 0.5385
+    },
+    {
+      "features": "char_wb",
+      "method": "linear",
+      "C": 10,
+      "accuracy": 0.6902,
+      "macroF1": 0.4967
+    },
+    {
+      "features": "char_wb",
+      "method": "rbf",
+      "C": 1,
+      "accuracy": 0.6803,
+      "macroF1": 0.3268
+    },
+    {
+      "features": "char_wb",
+      "method": "rbf",
+      "C": 10,
+      "accuracy": 0.7228,
+      "macroF1": 0.4784
+    },
+    {
+      "features": "word",
+      "method": "linear",
+      "C": 1,
+      "accuracy": 0.7341,
+      "macroF1": 0.5378
+    },
+    {
+      "features": "word",
+      "method": "linear",
+      "C": 10,
+      "accuracy": 0.7313,
+      "macroF1": 0.5454
+    },
+    {
+      "features": "word",
+      "method": "rbf",
+      "C": 1,
+      "accuracy": 0.6747,
+      "macroF1": 0.2855
+    },
+    {
+      "features": "word",
+      "method": "rbf",
+      "C": 10,
+      "accuracy": 0.7228,
+      "macroF1": 0.483
+    },
+    {
+      "features": "combined",
+      "method": "linear",
+      "C": 1,
+      "accuracy": 0.7426,
+      "macroF1": 0.5581
+    },
+    {
+      "features": "combined",
+      "method": "linear",
+      "C": 10,
+      "accuracy": 0.7256,
+      "macroF1": 0.544
+    },
+    {
+      "features": "combined",
+      "method": "rbf",
+      "C": 1,
+      "accuracy": 0.6789,
+      "macroF1": 0.3127
+    },
+    {
+      "features": "combined",
+      "method": "rbf",
+      "C": 10,
+      "accuracy": 0.7256,
+      "macroF1": 0.4782
+    }
+  ],
+  "selectedCandidateAudit": {
+    "total": 131955,
+    "correct": 125008,
+    "unseen": 76,
+    "unseenCorrect": 44
+  },
+  "decision": "Keep deployed v3. Best candidate misses 90% unseen accuracy and regresses overall later-request accuracy.",
+  "dataLimits": {
+    "distinctDescriptions": 694,
+    "conflictingDescriptions": 12,
+    "noiseExamples": 22
+  }
+}
