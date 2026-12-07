@@ -65,6 +65,10 @@ textarea { min-height: 108px; resize: vertical; }
   filter: blur(7px);
   transform: perspective(1100px) translate3d(0, 64px, -90px) rotateX(5deg);
 }
+.reveal-enabled .scroll-reveal.reveal-from-top:not(.is-visible) {
+  transform-origin: center top;
+  transform: perspective(1100px) translate3d(0, -64px, -90px) rotateX(-5deg);
+}
 .reveal-enabled .scroll-reveal.is-visible { opacity: 1; filter: blur(0); transform: none; }
 .reveal-enabled .workspace > .scroll-reveal:nth-child(2) { transition-delay: .1s; }
 

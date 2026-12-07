@@ -40,11 +40,14 @@ export default function Home() {
     const targets = document.querySelectorAll<HTMLElement>(".stats, .workspace > .panel, .model-lab, .devops");
     const observer = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add("is-visible");
-        observer.unobserve(entry.target);
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+        } else {
+          entry.target.classList.toggle("reveal-from-top", entry.boundingClientRect.bottom <= 0);
+          entry.target.classList.remove("is-visible");
+        }
       });
-    }, { threshold: 0.1, rootMargin: "0px 0px -5% 0px" });
+    }, { threshold: 0 });
 
     targets.forEach((target) => {
       target.classList.add("scroll-reveal");
