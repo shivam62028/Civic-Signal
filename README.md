@@ -8,10 +8,18 @@ To regenerate it after updating the project, install `reportlab` and run `python
 ## Current scope
 
 - Staff workspace with durable reports in PostgreSQL.
-- NYC borough and address entry, category suggestion, duplicate flag, search, and status filter.
+- NYC borough and address entry, category suggestions, duplicate links, search, queue filters, and sorting.
 - Human review of every routing suggestion before dispatch. No city agency integration yet.
 - Trained routing with keyword fallback and similarity rules for possible duplicates.
-- The sample report button creates five clearly labeled demo records.
+- Queue insights show the open workload, possible duplicates, resolution share, and breakdowns by borough and category.
+
+## Interview walkthrough
+
+1. Click **Launch interview demo** on the homepage. Six sample reports use the same routing API as the model lab. Demo edits stay in the current page and reset on exit or reload.
+2. Open the preselected duplicate and follow **Open matching report**. Show the assigned category, the original suggestion, and why the report was flagged.
+3. Change a category or mark a report resolved. Use the queue filters, then scroll to **Queue insights** to see how the totals change.
+4. In **Model**, compare the trained classification, keyword matches, and intake decision. Discuss the **98.50%** overall result together with the **42 of 76** correct predictions on previously unseen descriptions.
+5. Exit the demo to return to the live workspace. The DevOps section can check the live database connection.
 
 ## Run locally
 

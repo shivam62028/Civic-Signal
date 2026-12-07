@@ -15,7 +15,7 @@ export function predictRoute(text: string) {
     for (let i = 0; i <= framed.length - 3; i++) add("c:" + framed.slice(i, i + 3));
   }
 
-  if (!counts.size) return { category: "Other" as Category, confidence: 0, modelVersion: model.version };
+  if (!counts.size) return { category: "Other" as Category, confidence: 0, modelVersion: model.version, candidates: [] };
   const vector = Array.from(counts, ([index, count]) => ({
     index,
     value: (1 + Math.log(count)) * model.idf[index],
@@ -26,10 +26,15 @@ export function predictRoute(text: string) {
   );
   const best = logits.indexOf(Math.max(...logits));
   const denominator = logits.reduce((sum, logit) => sum + Math.exp(logit - logits[best]), 0);
+  const candidates = logits.map((logit, index) => ({
+    category: model.classes[index] as Category,
+    score: 100 * Math.exp(logit - logits[best]) / denominator,
+  })).sort((a, b) => b.score - a.score).slice(0, 3);
   return {
     category: model.classes[best] as Category,
     confidence: Math.round(100 / denominator),
     modelVersion: model.version,
+    candidates,
   };
 }
 

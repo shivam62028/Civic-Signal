@@ -1,6 +1,15 @@
 export const CATEGORIES = ["Roads", "Sanitation", "Noise", "Streetlights", "Water", "Parks", "Other"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
+export function reviewReasons(suggestion: { category: string; confidence: number; modelVersion: string }, duplicateOf: string | null = null) {
+  const reasons: string[] = [];
+  if (duplicateOf) reasons.push("Possible duplicate");
+  if (suggestion.category === "Other") reasons.push("No specific department matched");
+  if (suggestion.modelVersion === "keyword-fallback") reasons.push("Keyword fallback used");
+  if (suggestion.confidence < 65) reasons.push("Routing score below 65%");
+  return reasons;
+}
+
 const keywords: Record<Exclude<Category, "Other">, string[]> = {
   Roads: ["pothole", "road", "street", "sidewalk", "pavement", "traffic", "crosswalk", "asphalt"],
   Sanitation: ["trash", "garbage", "rubbish", "litter", "dumping", "waste", "bin", "recycling"],

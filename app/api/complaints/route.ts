@@ -1,7 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "../../../db";
 import { complaints } from "../../../db/schema";
-import { CATEGORIES, duplicateScore } from "../../../lib/triage";
+import { CATEGORIES, duplicateScore, reviewReasons } from "../../../lib/triage";
 
 import { routeComplaint } from "../../../lib/routing-model";
 
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
       id: crypto.randomUUID(), title, description, address, borough,
       category: suggestion.category, suggestedCategory: suggestion.category,
       confidence: suggestion.confidence, modelVersion: suggestion.modelVersion,
-      status: duplicateOf || suggestion.category === "Other" || suggestion.modelVersion === "keyword-fallback" || suggestion.confidence < 65 ? "review" : "new",
+      status: reviewReasons(suggestion, duplicateOf).length ? "review" : "new",
       duplicateOf, createdAt: now, updatedAt: now,
     }).returning();
     return Response.json({ complaint }, { status: 201 });

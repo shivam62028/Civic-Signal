@@ -2,25 +2,57 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { CATEGORIES } from "../lib/triage";
+import { CATEGORIES, duplicateScore, reviewReasons } from "../lib/triage";
 import { RoutingDemo } from "./routing-demo";
 import { DevOps } from "./devops";
+import { QueueInsights } from "./queue-insights";
 
-type Complaint = { id: string; title: string; description: string; address: string; borough: string; category: string; suggestedCategory: string; confidence: number; modelVersion: string; status: string; duplicateOf: string | null; createdAt: string };
+type Complaint = { id: string; title: string; description: string; address: string; borough: string; category: string; suggestedCategory: string; confidence: number; modelVersion: string; status: string; duplicateOf: string | null; createdAt: string; updatedAt: string };
+type ReportInput = Pick<Complaint, "title" | "description" | "address" | "borough">;
 const boroughs = ["Bronx", "Brooklyn", "Manhattan", "Queens", "Staten Island"];
 const statusLabel: Record<string, string> = { new: "New", review: "Needs review", progress: "In progress", resolved: "Resolved" };
 const demos = [
-  { title: "Large pothole near bus stop", description: "A deep pothole is damaging cars and blocking cyclists near the bus stop on 5th Avenue.", address: "125 5th Avenue", borough: "Manhattan" },
+  { title: "Pothole", description: "Pothole near the bus stop.", address: "125 5th Avenue", borough: "Manhattan" },
   { title: "Overflowing trash bins", description: "Trash and litter have been piling up around the public bins for three days.", address: "410 Atlantic Avenue", borough: "Brooklyn" },
-  { title: "Streetlight out on corner", description: "The streetlight is out and the intersection is very dark after sunset.", address: "82-10 Roosevelt Avenue", borough: "Queens" },
-  { title: "Water leak by sidewalk", description: "Water is leaking from a pipe and flooding the sidewalk outside the building.", address: "235 Grand Concourse", borough: "Bronx" },
+  { title: "Street light out", description: "Street light out at the intersection.", address: "82-10 Roosevelt Avenue", borough: "Queens" },
+  { title: "Water leak", description: "Water leak from the curb.", address: "235 Grand Concourse", borough: "Bronx" },
   { title: "Loud construction overnight", description: "Construction noise has continued late into the night for the past week.", address: "18 Richmond Terrace", borough: "Staten Island" },
 ];
 
 function when(date: string) { return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(date)); }
 
+async function createDemoReport(input: ReportInput, reports: Complaint[]): Promise<Complaint> {
+  const response = await fetch("/api/routing-preview", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: `${input.title} ${input.description}` }),
+  });
+  if (!response.ok) throw new Error("Could not score the demo report. Try again.");
+  const { routing } = await response.json() as {
+    routing: { category: string; confidence: number; modelVersion: string };
+  };
+  const match = reports.map((report) => ({ report, score: duplicateScore(input, report) }))
+    .sort((a, b) => b.score - a.score)[0];
+  const duplicateOf = match && match.score >= 0.65 ? match.report.id : null;
+  const now = new Date().toISOString();
+  return {
+    ...input, id: crypto.randomUUID(), category: routing.category, suggestedCategory: routing.category,
+    confidence: routing.confidence, modelVersion: routing.modelVersion, duplicateOf,
+    status: reviewReasons(routing, duplicateOf).length ? "review" : "new",
+    createdAt: now, updatedAt: now,
+  };
+}
+
 export default function Home() {
-  const [complaints, setComplaints] = useState<Complaint[]>([]);
+  const [liveReports, setLiveReports] = useState<Complaint[]>([]);
+  const [demoReports, setDemoReports] = useState<Complaint[] | null>(null);
+  const inDemo = demoReports !== null;
+  const complaints = demoReports ?? liveReports;
+  const [demoStarting, setDemoStarting] = useState(false);
+  const [demoError, setDemoError] = useState("");
+  const [boroughFilter, setBoroughFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [queueSort, setQueueSort] = useState("recent");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -37,7 +69,7 @@ export default function Home() {
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
 
-    const targets = document.querySelectorAll<HTMLElement>(".stats, .workspace > .panel, .model-lab, .devops");
+    const targets = document.querySelectorAll<HTMLElement>(".stats, .workspace > .panel, .queue-insights, .model-lab, .devops");
     const observer = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
         if (entry.isIntersecting) {
@@ -70,8 +102,7 @@ export default function Home() {
     const data = await response.json() as { error?: string; complaints?: Complaint[] };
     if (!response.ok || !Array.isArray(data.complaints)) throw new Error(data.error ?? "Could not load reports");
     const rows = data.complaints;
-    setComplaints(rows);
-    setSelectedId((current) => current && rows.some((item) => item.id === current) ? current : rows[0]?.id ?? null);
+    setLiveReports(rows);
     setError("");
   }
   useEffect(() => {
@@ -85,12 +116,56 @@ export default function Home() {
 
   const visible = useMemo(() => complaints.filter((item) =>
     (statusFilter === "all" || item.status === statusFilter) &&
-    `${item.title} ${item.address} ${item.borough} ${item.category}`.toLowerCase().includes(search.toLowerCase())
-  ), [complaints, search, statusFilter]);
+    (boroughFilter === "all" || item.borough === boroughFilter) &&
+    (categoryFilter === "all" || item.category === categoryFilter) &&
+    `${item.title} ${item.address} ${item.borough} ${item.category}`.toLowerCase().includes(search.trim().toLowerCase())
+  ).sort((a, b) => queueSort === "review"
+    ? Number(b.status === "review") - Number(a.status === "review") || a.confidence - b.confidence
+    : b.createdAt.localeCompare(a.createdAt)), [complaints, search, statusFilter, boroughFilter, categoryFilter, queueSort]);
   const selected = visible.find((item) => item.id === selectedId) ?? visible[0] ?? null;
+  const duplicate = complaints.find((item) => item.id === selected?.duplicateOf);
+  const intakeReasons = selected ? reviewReasons({
+    category: selected.suggestedCategory, confidence: selected.confidence, modelVersion: selected.modelVersion,
+  }, selected.duplicateOf) : [];
   const needsReview = complaints.filter((item) => item.status === "review").length;
   const active = complaints.filter((item) => item.status === "progress").length;
   const resolved = complaints.filter((item) => item.status === "resolved").length;
+
+  function resetQueue() {
+    setSearch("");
+    setStatusFilter("all");
+    setBoroughFilter("all");
+    setCategoryFilter("all");
+    setQueueSort("recent");
+    setSelectedId(null);
+    setNotice("");
+  }
+
+  async function startDemo() {
+    setDemoStarting(true);
+    setDemoError("");
+    try {
+      const originals = await Promise.all(demos.map((input) => createDemoReport(input, [])));
+      const duplicate = await createDemoReport(demos[0], originals);
+      const scenarios = originals.map((item, index) => ({
+        ...item, status: index === 1 ? "progress" : index === 2 ? "resolved" : item.status,
+      }));
+      resetQueue();
+      setDemoReports([duplicate, ...scenarios]);
+      setSelectedId(duplicate.id);
+      window.location.hash = "queue";
+    } catch (cause) {
+      setDemoError(cause instanceof Error ? cause.message : "Could not start the demo.");
+    } finally {
+      setDemoStarting(false);
+    }
+  }
+
+  function exitDemo() {
+    setDemoReports(null);
+    resetQueue();
+    window.location.hash = "overview";
+  }
 
   async function create(payload: typeof form) {
     const response = await fetch("/api/complaints", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
@@ -99,41 +174,38 @@ export default function Home() {
     return data.complaint as Complaint;
   }
   async function submit(event: React.FormEvent) {
-    event.preventDefault(); setBusy(true); setError(""); setNotice("");
+    event.preventDefault(); setBusy(true); if (!inDemo) setError(""); setDemoError(""); setNotice("");
     try {
-      const item = await create(form);
-      setComplaints((current) => [item, ...current].slice(0, 200));
-      setSearch("");
-      setStatusFilter("all");
+      const input = { ...form, title: form.title.trim(), description: form.description.trim(), address: form.address.trim() };
+      if (input.title.length < 5 || input.description.length < 10 || input.address.length < 5) {
+        throw new Error("Enter at least 5 characters for the title and address, and 10 for the description.");
+      }
+      const item = demoReports ? await createDemoReport(input, demoReports) : await create(input);
+      if (inDemo) setDemoReports((current) => current ? [item, ...current] : current);
+      else setLiveReports((current) => [item, ...current].slice(0, 200));
+      resetQueue();
       setSelectedId(item.id);
       setShowForm(false);
       setForm({ title: "", description: "", address: "", borough: "Manhattan" });
       setNotice("Report submitted and triaged.");
     }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not submit report"); }
-    finally { setBusy(false); }
-  }
-  async function seed() {
-    setBusy(true); setError(""); setNotice("");
-    try {
-      for (const item of demos) {
-        const complaint = await create(item);
-        setComplaints((current) => [complaint, ...current].slice(0, 200));
-        setSelectedId((current) => current ?? complaint.id);
-      }
-      setNotice("Five sample reports added. You can now review the queue.");
-    }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not add sample reports"); }
+    catch (cause) { (inDemo ? setDemoError : setError)(cause instanceof Error ? cause.message : "Could not submit report"); }
     finally { setBusy(false); }
   }
   async function update(patch: { status?: string; category?: string }) {
     if (!selected) return;
+    if (inDemo) {
+      setDemoReports((current) => current?.map((item) => item.id === selected.id
+        ? { ...item, ...patch, updatedAt: new Date().toISOString() } : item) ?? null);
+      setNotice("Demo report updated.");
+      return;
+    }
     setBusy(true); setError(""); setNotice("");
     try {
       const response = await fetch("/api/complaints", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: selected.id, status: patch.status ?? selected.status, category: patch.category ?? selected.category }) });
       const data = await response.json() as { error?: string; complaint: Complaint };
       if (!response.ok) throw new Error(data.error ?? "Could not update report");
-      setComplaints((current) => current.map((item) => item.id === data.complaint.id ? data.complaint : item));
+      setLiveReports((current) => current.map((item) => item.id === data.complaint.id ? data.complaint : item));
       setNotice("Report updated.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not update report"); }
     finally { setBusy(false); }
@@ -157,7 +229,7 @@ export default function Home() {
     <main className="main" id="overview">
       <header className="topbar">
         <div className="topbar-left"><strong>City operations</strong><span aria-hidden="true">/</span><span>Service requests</span></div>
-        <div className="topbar-right"><span className="avatar" aria-hidden="true">CS</span><span>Staff workspace</span></div>
+        <div className="topbar-right"><span className="avatar" aria-hidden="true">CS</span><span>{inDemo ? "Demo workspace" : "Staff workspace"}</span></div>
       </header>
       <div className="content">
         <section className="heading-row" aria-labelledby="dashboard-title">
@@ -166,7 +238,14 @@ export default function Home() {
             <div className="hero-label"><span aria-hidden="true" /> A CLEARER VIEW OF THE CITY</div>
             <h1 id="dashboard-title">Every report<br /><em>moves the city</em><br />forward.</h1>
             <p className="subtitle">See what needs attention. Route complaints with trained ML, review the details, and keep every issue moving.</p>
-            <div className="hero-actions"><a className="hero-primary" href="#queue">Explore reports <span aria-hidden="true">↗</span></a><a className="hero-secondary" href="#model">See how routing works <span aria-hidden="true">→</span></a></div>
+            <div className="hero-actions">
+              {inDemo ? <a className="hero-primary" href="#queue">Return to demo queue <span aria-hidden="true">↗</span></a> :
+                <button type="button" className="hero-primary" disabled={busy || demoStarting} onClick={() => void startDemo()}>
+                  {demoStarting ? "Preparing demo…" : "Launch interview demo"} <span aria-hidden="true">↗</span>
+                </button>}
+              <a className="hero-secondary" href="#model">See how routing works <span aria-hidden="true">→</span></a>
+            </div>
+            {demoError && !showForm && <p className="error" role="alert">{demoError}</p>}
             <div className="hero-footnote"><span className="hero-footline" /> NEW YORK CITY / SERVICE REQUESTS</div>
           </div>
           <div className="hero-scene" aria-hidden="true">
@@ -185,8 +264,12 @@ export default function Home() {
           </div>
           <div className="hero-bottom" aria-hidden="true"><span>01 / 04</span><span>SCROLL TO EXPLORE ↓</span></div>
         </section>
+        {inDemo && <section className="demo-banner" aria-label="Interview demo">
+          <div><strong>Interview demo</strong><p>Sample reports run the live classifier. Your edits reset when you exit or reload.</p></div>
+          <button type="button" className="secondary-btn" disabled={busy || showForm} onClick={exitDemo}>Exit demo</button>
+        </section>}
         {notice && <div className="notice" role="status">{notice} <button onClick={() => setNotice("")} aria-label="Dismiss notice">×</button></div>}
-        {error && !showForm && <p className="error" role="alert">{error}</p>}
+        {!inDemo && error && !showForm && <p className="error" role="alert">{error}</p>}
         <section className="stats" aria-label="Filter reports by status">
           {[
             { key: "all", label: "Total reports", value: complaints.length, icon: "▤" },
@@ -202,21 +285,45 @@ export default function Home() {
           ))}
         </section>
         <div className="workspace">
-          <section className="panel" id="queue" aria-label="Report queue" aria-busy={loading}><div className="panel-header queue-header"><div><div className="queue-title-row"><h2 className="panel-title">Incoming reports</h2><span className="count">{visible.length} {visible.length === 1 ? "report" : "reports"}</span></div><p className="panel-description">Review routing suggestions and status.</p></div><button type="button" className="primary-btn queue-new-button" disabled={busy} onClick={() => { setError(""); setShowForm(true); }}>＋ New report</button></div>
+          <section className="panel" id="queue" aria-label="Report queue" aria-busy={loading && !inDemo}><div className="panel-header queue-header"><div><div className="queue-title-row"><h2 className="panel-title">Incoming reports</h2><span className="count">{visible.length} {visible.length === 1 ? "report" : "reports"}</span></div><p className="panel-description">Review routing suggestions and status.</p></div><button type="button" className="primary-btn queue-new-button" disabled={busy || demoStarting} onClick={() => { if (!inDemo) setError(""); setDemoError(""); setShowForm(true); }}>＋ New report</button></div>
             <div className="queue-controls"><input aria-label="Search reports" placeholder="Search reports or locations" value={search} onChange={(event) => setSearch(event.target.value)} /><select aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="new">New</option><option value="review">Needs review</option><option value="progress">In progress</option><option value="resolved">Resolved</option></select></div>
+            <div className="queue-facets">
+              <select aria-label="Filter by borough" value={boroughFilter} onChange={(event) => setBoroughFilter(event.target.value)}>
+                <option value="all">All boroughs</option>
+                {boroughs.map((borough) => <option key={borough}>{borough}</option>)}
+              </select>
+              <select aria-label="Filter by category" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
+                <option value="all">All categories</option>
+                {CATEGORIES.map((category) => <option key={category}>{category}</option>)}
+              </select>
+              <select aria-label="Sort reports" value={queueSort} onChange={(event) => setQueueSort(event.target.value)}>
+                <option value="recent">Newest first</option>
+                <option value="review">Review first</option>
+              </select>
+              {(statusFilter !== "all" || boroughFilter !== "all" || categoryFilter !== "all" || search) &&
+                <button type="button" className="secondary-btn" onClick={resetQueue}>Clear filters</button>}
+            </div>
             {visible.length ? visible.map((item) => <button key={item.id} className={`complaint-row ${selected?.id === item.id ? "selected" : ""}`} aria-pressed={selected?.id === item.id} onClick={() => {
               setSelectedId(item.id);
               if (window.matchMedia("(max-width: 960px)").matches) details.current?.focus();
-            }}><span className="row-icon">{item.category === "Roads" ? "▰" : item.category === "Water" ? "◈" : item.category === "Noise" ? "◉" : "◇"}</span><span><span className="row-title">{item.title}</span><span className="row-meta">{item.address} · {item.borough}</span><span className="row-tags"><span className="badge category">{item.category}</span><span className={`badge ${item.status}`}>{statusLabel[item.status]}</span>{item.duplicateOf && <span className="badge duplicate">Possible duplicate</span>}</span></span><span className="row-time">{when(item.createdAt)}</span></button>) : loading ? <div className="empty" role="status">Loading reports…</div> : <div className="empty"><div className="empty-icon" aria-hidden="true">▤</div><strong>{complaints.length ? "No matching reports" : "No reports yet"}</strong><span>{complaints.length ? "Try another search or status." : "Submit a report or load sample reports to explore the workflow."}</span>{!complaints.length && !error && <div className="empty-action"><button className="secondary-btn" disabled={busy} onClick={seed}>Load sample reports</button></div>}</div>}
+            }}><span className="row-icon">{item.category === "Roads" ? "▰" : item.category === "Water" ? "◈" : item.category === "Noise" ? "◉" : "◇"}</span><span><span className="row-title">{item.title}</span><span className="row-meta">{item.address} · {item.borough}</span><span className="row-tags"><span className="badge category">{item.category}</span><span className={`badge ${item.status}`}>{statusLabel[item.status]}</span>{item.duplicateOf && <span className="badge duplicate">Possible duplicate</span>}</span></span><span className="row-time">{when(item.createdAt)}</span></button>) : loading && !inDemo ? <div className="empty" role="status">Loading reports…</div> : <div className="empty"><div className="empty-icon" aria-hidden="true">▤</div><strong>{complaints.length ? "No matching reports" : "No reports yet"}</strong><span>{complaints.length ? "Try another search or status." : "Submit a report or launch the interview demo from Overview."}</span></div>}
           </section>
           <section className="panel" ref={details} tabIndex={-1} aria-label="Report details"><div className="panel-header"><div><h2 className="panel-title">Report details</h2><p className="panel-description">Decision support for staff</p></div></div>
-            {selected ? <div className="detail-content"><span className="eyebrow">Report {selected.id.slice(0, 8)}</span><h2 className="detail-title">{selected.title}</h2><span className={`badge ${selected.status}`}>{statusLabel[selected.status]}</span><p className="detail-text">{selected.description}</p><div className="detail-grid"><div className="detail-field"><span className="eyebrow">Location</span><strong>{selected.address}<br />{selected.borough}</strong></div><div className="detail-field"><span className="eyebrow">Submitted</span><strong>{when(selected.createdAt)}</strong></div></div><div className="suggestion"><span className="eyebrow">Suggested routing · {selected.modelVersion === "keyword-rules" ? "original rules" : selected.modelVersion === "keyword-fallback" ? "keyword fallback" : "trained model"}</span><strong>{selected.suggestedCategory}</strong><p>{selected.confidence}% routing score. Confirm the category before dispatch.{selected.duplicateOf && <> Possible duplicate of report {selected.duplicateOf.slice(0, 8)}.</>}</p></div><div className="edit-section"><label htmlFor="category">Assigned category</label><select id="category" value={selected.category} disabled={busy} onChange={(event) => void update({ category: event.target.value })}>{CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></div><div className="detail-actions"><button type="button" className="secondary-btn" disabled={busy || selected.status === "review"} onClick={() => void update({ status: "review" })}>Move to review</button><button type="button" className="secondary-btn" disabled={busy || selected.status === "progress"} onClick={() => void update({ status: "progress" })}>Start progress</button><button type="button" className="primary-btn" disabled={busy || selected.status === "resolved"} onClick={() => void update({ status: "resolved" })}>Mark resolved</button></div></div> : <div className="empty"><strong>Select a report</strong><span>Details and routing suggestions appear here.</span></div>}
+            {selected ? <div className="detail-content"><span className="eyebrow">Report {selected.id.slice(0, 8)}</span><h2 className="detail-title">{selected.title}</h2><span className={`badge ${selected.status}`}>{statusLabel[selected.status]}</span><p className="detail-text">{selected.description}</p><div className="detail-grid"><div className="detail-field"><span className="eyebrow">Location</span><strong>{selected.address}<br />{selected.borough}</strong></div><div className="detail-field"><span className="eyebrow">Submitted</span><strong>{when(selected.createdAt)}</strong></div><div className="detail-field"><span className="eyebrow">Last updated</span><strong>{when(selected.updatedAt)}</strong></div></div><div className="suggestion"><span className="eyebrow">Suggested routing · {selected.modelVersion === "keyword-rules" ? "original rules" : selected.modelVersion === "keyword-fallback" ? "keyword fallback" : "trained model"}</span><strong>{selected.suggestedCategory}</strong><p>{selected.confidence}% routing score. Confirm the category before dispatch.</p>
+              {intakeReasons.length > 0 && <ul className="intake-reasons">{intakeReasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
+              {duplicate && <button type="button" className="secondary-btn duplicate-link" onClick={() => {
+                resetQueue();
+                setSelectedId(duplicate.id);
+              }}>Open matching report</button>}
+              {selected.duplicateOf && !duplicate && <p>Matching report {selected.duplicateOf.slice(0, 8)} is outside this queue.</p>}
+            </div><div className="edit-section"><label htmlFor="category">Assigned category</label><select id="category" value={selected.category} disabled={busy} onChange={(event) => void update({ category: event.target.value })}>{CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></div><div className="detail-actions"><button type="button" className="secondary-btn" disabled={busy || selected.status === "review"} onClick={() => void update({ status: "review" })}>Move to review</button><button type="button" className="secondary-btn" disabled={busy || selected.status === "progress"} onClick={() => void update({ status: "progress" })}>Start progress</button><button type="button" className="primary-btn" disabled={busy || selected.status === "resolved"} onClick={() => void update({ status: "resolved" })}>Mark resolved</button></div></div> : <div className="empty"><strong>Select a report</strong><span>Details and routing suggestions appear here.</span></div>}
           </section>
         </div>
+        <QueueInsights reports={complaints} ready={inDemo || (!loading && !error)} inDemo={inDemo} />
         <RoutingDemo />
         <DevOps />
       </div>
     </main>
-    <dialog ref={dialog} className="modal" aria-labelledby="form-title" onClose={() => setShowForm(false)} onCancel={(event) => { if (busy) event.preventDefault(); }}><div className="modal-head"><div><h2 id="form-title">New service report</h2><p>Describe the issue so it can be routed to the right team.</p></div><button className="close-btn" aria-label="Close form" disabled={busy} onClick={() => setShowForm(false)}>×</button></div><form className="form-body" onSubmit={submit}><div><label htmlFor="title">Issue title</label><input id="title" autoFocus required minLength={5} maxLength={120} placeholder="e.g. Pothole near crosswalk" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></div><div><label htmlFor="description">Description</label><textarea id="description" required minLength={10} maxLength={2000} placeholder="What happened? Include details that will help a city team locate and assess the issue." value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></div><div className="form-row"><div><label htmlFor="address">Street address</label><input id="address" required minLength={5} maxLength={200} placeholder="e.g. 125 5th Avenue" value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></div><div><label htmlFor="borough">Borough</label><select id="borough" value={form.borough} onChange={(event) => setForm({ ...form, borough: event.target.value })}>{boroughs.map((borough) => <option key={borough}>{borough}</option>)}</select></div></div>{error && <p className="error" role="alert">{error}</p>}<div className="form-actions"><button type="button" className="secondary-btn" disabled={busy} onClick={() => setShowForm(false)}>Cancel</button><button type="submit" className="primary-btn" disabled={busy}>{busy ? "Submitting…" : "Submit report"}</button></div></form></dialog>
+    <dialog ref={dialog} className="modal" aria-labelledby="form-title" onClose={() => setShowForm(false)} onCancel={(event) => { if (busy) event.preventDefault(); }}><div className="modal-head"><div><h2 id="form-title">New service report</h2><p>Describe the issue so it can be routed to the right team.</p></div><button className="close-btn" aria-label="Close form" disabled={busy} onClick={() => setShowForm(false)}>×</button></div><form className="form-body" onSubmit={submit}><div><label htmlFor="title">Issue title</label><input id="title" autoFocus required minLength={5} maxLength={120} placeholder="e.g. Pothole near crosswalk" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></div><div><label htmlFor="description">Description</label><textarea id="description" required minLength={10} maxLength={2000} placeholder="What happened? Include details that will help a city team locate and assess the issue." value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></div><div className="form-row"><div><label htmlFor="address">Street address</label><input id="address" required minLength={5} maxLength={200} placeholder="e.g. 125 5th Avenue" value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></div><div><label htmlFor="borough">Borough</label><select id="borough" value={form.borough} onChange={(event) => setForm({ ...form, borough: event.target.value })}>{boroughs.map((borough) => <option key={borough}>{borough}</option>)}</select></div></div>{(inDemo ? demoError : error) && <p className="error" role="alert">{inDemo ? demoError : error}</p>}<div className="form-actions"><button type="button" className="secondary-btn" disabled={busy} onClick={() => setShowForm(false)}>Cancel</button><button type="submit" className="primary-btn" disabled={busy}>{busy ? "Submitting…" : "Submit report"}</button></div></form></dialog>
   </div>;
 }

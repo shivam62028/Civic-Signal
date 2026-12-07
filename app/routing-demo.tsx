@@ -5,10 +5,17 @@ import audit from "../lib/routing-audit.json";
 import metrics from "../lib/routing-metrics.json";
 
 type Result = {
-  model: { category: string; confidence: number };
-  baseline: { category: string };
+  model: { category: string; confidence: number; candidates: { category: string; score: number }[] };
+  baseline: { category: string; matched: string[] };
   routing: { category: string; modelVersion: string };
+  reviewReasons: string[];
 };
+
+const examples = [
+  { label: "Streetlight", text: "Street light out at the intersection." },
+  { label: "Mixed signals", text: "Water is pooling in a pothole beside the crosswalk." },
+  { label: "Vague report", text: "Something needs attention near the entrance." },
+];
 
 const percent = (value: number) => (value * 100).toFixed(1) + "%";
 
@@ -49,6 +56,14 @@ export function RoutingDemo() {
       <div className="model-lab-grid">
         <form onSubmit={predict} className="model-demo-form">
           <label htmlFor="model-text">Sample complaint</label>
+          <div className="model-examples" aria-label="Example descriptions">
+            {examples.map((example) => <button key={example.label} type="button" className="secondary-btn"
+              aria-pressed={text === example.text} disabled={busy} onClick={() => {
+                setText(example.text);
+                setResult(undefined);
+                setError("");
+              }}>{example.label}</button>)}
+          </div>
           <textarea id="model-text" value={text} onChange={(event) => {
             setText(event.target.value);
             setResult(undefined);
@@ -56,11 +71,21 @@ export function RoutingDemo() {
           <button className="primary-btn" disabled={busy}>{busy ? "Scoring…" : "Compare predictions"}</button>
           {error && <p className="error" role="alert">{error}</p>}
           {result && (
-            <dl className="model-result" role="status">
-              <div><dt>Trained model</dt><dd>{result.model.category} · {result.model.confidence}% score</dd></div>
-              <div><dt>Keyword rules</dt><dd>{result.baseline.category}</dd></div>
-              <div><dt>Portal suggestion</dt><dd>{result.routing.category}{result.routing.modelVersion === "keyword-fallback" ? " (keyword fallback)" : ""}</dd></div>
-            </dl>
+            <div className="model-result" role="status">
+              <dl>
+                <div><dt>Trained model</dt><dd>{result.model.category} · {result.model.confidence}% score</dd></div>
+                <div><dt>Keyword rules</dt><dd>{result.baseline.category}{result.baseline.matched.length > 0 && ` · ${result.baseline.matched.join(", ")}`}</dd></div>
+                <div><dt>Portal suggestion</dt><dd>{result.routing.category}{result.routing.modelVersion === "keyword-fallback" ? " (keyword fallback)" : ""}</dd></div>
+                <div><dt>Intake decision</dt><dd>{result.reviewReasons.length ? "Needs review" : "New"}{result.reviewReasons.length > 0 && ` · ${result.reviewReasons.join(", ")}`}</dd></div>
+              </dl>
+              {result.model.candidates.length > 0 && <div className="insight-breakdown model-candidates">
+                <h3>Top model scores</h3>
+                <ul>{result.model.candidates.map(({ category, score }) => <li key={category}>
+                  <div><span>{category}</span><strong>{score.toFixed(1)}%</strong></div>
+                  <progress value={score} max={100} aria-label={`${category} score`} />
+                </li>)}</ul>
+              </div>}
+            </div>
           )}
         </form>
         <div className="model-benchmark">
