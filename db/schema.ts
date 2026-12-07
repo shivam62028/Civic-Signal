@@ -1,4 +1,4 @@
-import { integer, pgTable, text } from "drizzle-orm/pg-core";
+import { doublePrecision, integer, pgTable, text } from "drizzle-orm/pg-core";
 
 export const complaints = pgTable("complaints", {
   id: text("id").primaryKey(),
@@ -6,6 +6,9 @@ export const complaints = pgTable("complaints", {
   description: text("description").notNull(),
   address: text("address").notNull(),
   borough: text("borough").notNull(),
+  latitude: doublePrecision("latitude"),
+  longitude: doublePrecision("longitude"),
+  locationStatus: text("location_status"),
   category: text("category").notNull(),
   suggestedCategory: text("suggested_category").notNull(),
   confidence: integer("confidence").notNull(),

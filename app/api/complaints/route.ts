@@ -4,6 +4,7 @@ import { complaints } from "../../../db/schema";
 import { CATEGORIES, duplicateScore, reviewReasons } from "../../../lib/triage";
 
 import { routeComplaint } from "../../../lib/routing-model";
+import { checkLocation } from "../../../lib/location-check";
 
 export async function GET() {
   try {
@@ -25,6 +26,7 @@ export async function POST(request: Request) {
       return Response.json({ error: "Please provide a title, description, valid NYC borough, and street address." }, { status: 400 });
     }
     const suggestion = routeComplaint(`${title} ${description}`);
+    const location = await checkLocation(address, borough, `${title} ${description}`);
     const db = await getDb();
     const recent = await db.select().from(complaints).orderBy(desc(complaints.createdAt)).limit(200);
     const candidate = recent.map((item) => ({ item, score: duplicateScore({ title, description, address, borough }, item) })).sort((a, b) => b.score - a.score)[0];
@@ -32,9 +34,10 @@ export async function POST(request: Request) {
     const now = new Date().toISOString();
     const [complaint] = await db.insert(complaints).values({
       id: crypto.randomUUID(), title, description, address, borough,
+      latitude: location.latitude, longitude: location.longitude, locationStatus: location.status,
       category: suggestion.category, suggestedCategory: suggestion.category,
       confidence: suggestion.confidence, modelVersion: suggestion.modelVersion,
-      status: reviewReasons(suggestion, duplicateOf).length ? "review" : "new",
+      status: reviewReasons(suggestion, duplicateOf).length || location.status === "no-asset" || location.status === "unlocated" ? "review" : "new",
       duplicateOf, createdAt: now, updatedAt: now,
     }).returning();
     return Response.json({ complaint }, { status: 201 });

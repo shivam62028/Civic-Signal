@@ -6,8 +6,10 @@ import { CATEGORIES, duplicateScore, reviewReasons } from "../lib/triage";
 import { RoutingDemo } from "./routing-demo";
 import { DevOps } from "./devops";
 import { QueueInsights } from "./queue-insights";
+import { CityMap } from "./city-map";
+import type { LocationCheck } from "../lib/location-check";
 
-type Complaint = { id: string; title: string; description: string; address: string; borough: string; category: string; suggestedCategory: string; confidence: number; modelVersion: string; status: string; duplicateOf: string | null; createdAt: string; updatedAt: string };
+type Complaint = { id: string; title: string; description: string; address: string; borough: string; latitude: number | null; longitude: number | null; locationStatus: string | null; category: string; suggestedCategory: string; confidence: number; modelVersion: string; status: string; duplicateOf: string | null; createdAt: string; updatedAt: string };
 type ReportInput = Pick<Complaint, "title" | "description" | "address" | "borough">;
 const boroughs = ["Bronx", "Brooklyn", "Manhattan", "Queens", "Staten Island"];
 const statusLabel: Record<string, string> = { new: "New", review: "Needs review", progress: "In progress", resolved: "Resolved" };
@@ -21,7 +23,15 @@ const demos = [
 
 function when(date: string) { return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(date)); }
 
-async function createDemoReport(input: ReportInput, reports: Complaint[]): Promise<Complaint> {
+async function inspectLocation(input: ReportInput) {
+  const params = new URLSearchParams({ address: input.address.trim(), borough: input.borough, issue: `${input.title} ${input.description}` });
+  const response = await fetch(`/api/location-check?${params}`);
+  const data = await response.json() as LocationCheck & { error?: string };
+  if (!response.ok) throw new Error(data.error ?? "Map check failed.");
+  return data;
+}
+
+async function createDemoReport(input: ReportInput, reports: Complaint[], location?: LocationCheck): Promise<Complaint> {
   const response = await fetch("/api/routing-preview", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -36,7 +46,8 @@ async function createDemoReport(input: ReportInput, reports: Complaint[]): Promi
   const duplicateOf = match && match.score >= 0.65 ? match.report.id : null;
   const now = new Date().toISOString();
   return {
-    ...input, id: crypto.randomUUID(), category: routing.category, suggestedCategory: routing.category,
+    ...input, id: crypto.randomUUID(), latitude: location?.latitude ?? null, longitude: location?.longitude ?? null,
+    locationStatus: location?.status ?? null, category: routing.category, suggestedCategory: routing.category,
     confidence: routing.confidence, modelVersion: routing.modelVersion, duplicateOf,
     status: reviewReasons(routing, duplicateOf).length ? "review" : "new",
     createdAt: now, updatedAt: now,
@@ -96,6 +107,26 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [mapCheck, setMapCheck] = useState<LocationCheck | null>(null);
+  const [formCheck, setFormCheck] = useState<LocationCheck | null>(null);
+  const [checkedKey, setCheckedKey] = useState("");
+  const [checkingLocation, setCheckingLocation] = useState(false);
+  const [mapError, setMapError] = useState("");
+
+  function locationKey(input: typeof form) { return `${input.address.trim()}|${input.borough}|${input.title.trim()}|${input.description.trim()}`; }
+  async function checkFormLocation() {
+    setCheckingLocation(true); setMapError(""); setFormCheck(null);
+    try {
+      const result = await inspectLocation(form);
+      setFormCheck(result); setMapCheck(result); setCheckedKey(locationKey(form));
+    } catch (cause) { setMapError(cause instanceof Error ? cause.message : "Map check failed."); }
+    finally { setCheckingLocation(false); }
+  }
+
+  useEffect(() => {
+    void inspectLocation({ address: "125 5th Avenue", borough: "Manhattan", title: "Blocked storm drain", description: "Storm drain near the curb" })
+      .then(setMapCheck).catch(() => setMapError("Sample asset layer is temporarily unavailable."));
+  }, []);
 
   async function load() {
     const response = await fetch("/api/complaints", { cache: "no-store" });
@@ -145,8 +176,8 @@ export default function Home() {
     setDemoStarting(true);
     setDemoError("");
     try {
-      const originals = await Promise.all(demos.map((input) => createDemoReport(input, [])));
-      const duplicate = await createDemoReport(demos[0], originals);
+      const originals = await Promise.all(demos.map(async (input) => createDemoReport(input, [], await inspectLocation({ ...input }))));
+      const duplicate = await createDemoReport(demos[0], originals, { status: originals[0].locationStatus as LocationCheck["status"], latitude: originals[0].latitude, longitude: originals[0].longitude, addressLabel: null, assetType: null, assets: [], message: "Demo report location" });
       const scenarios = originals.map((item, index) => ({
         ...item, status: index === 1 ? "progress" : index === 2 ? "resolved" : item.status,
       }));
@@ -180,13 +211,15 @@ export default function Home() {
       if (input.title.length < 5 || input.description.length < 10 || input.address.length < 5) {
         throw new Error("Enter at least 5 characters for the title and address, and 10 for the description.");
       }
-      const item = demoReports ? await createDemoReport(input, demoReports) : await create(input);
+      if (!formCheck || checkedKey !== locationKey(form)) throw new Error("Check this address on the map before submitting.");
+      const item = demoReports ? await createDemoReport(input, demoReports, formCheck) : await create(input);
       if (inDemo) setDemoReports((current) => current ? [item, ...current] : current);
       else setLiveReports((current) => [item, ...current].slice(0, 200));
       resetQueue();
       setSelectedId(item.id);
       setShowForm(false);
       setForm({ title: "", description: "", address: "", borough: "Manhattan" });
+      setFormCheck(null); setCheckedKey("");
       setNotice("Report submitted and triaged.");
     }
     catch (cause) { (inDemo ? setDemoError : setError)(cause instanceof Error ? cause.message : "Could not submit report"); }
@@ -221,6 +254,7 @@ export default function Home() {
         <div className="side-label">Workspace</div>
         <a className="nav-item nav-overview" href="#overview"><span aria-hidden="true">▦</span> Overview</a>
         <a className="nav-item nav-queue" href="#queue"><span aria-hidden="true">▤</span> Reports</a>
+        <a className="nav-item nav-map" href="#city-map"><span aria-hidden="true">◎</span> City map</a>
         <a className="nav-item nav-model" href="#model"><span aria-hidden="true">◇</span> Model</a>
         <a className="nav-item nav-devops" href="#devops"><span aria-hidden="true">⌘</span> DevOps</a>
       </nav>
@@ -232,6 +266,10 @@ export default function Home() {
         <div className="topbar-right"><span className="avatar" aria-hidden="true">CS</span><span>{inDemo ? "Demo workspace" : "Staff workspace"}</span></div>
       </header>
       <div className="content">
+        <section className="map-section panel" id="city-map" aria-labelledby="city-map-title">
+          <div className="map-intro"><div><span className="map-kicker">Geospatial triage · NYC open data</span><h2 id="city-map-title">See the place behind the report.</h2><p>Locate an address, inspect nearby public drainage assets, and explore mapped reports. An asset match is location evidence, not proof of the reported fault.</p></div><button type="button" className="primary-btn" onClick={() => { setShowForm(true); setFormCheck(null); setCheckedKey(""); }}>＋ File from map</button></div>
+          <div className="map-layout"><div className="map-visual"><CityMap reports={complaints} check={mapCheck} selectedId={selected?.id ?? null} onSelect={(id) => { setSelectedId(id); window.location.hash = "queue"; }} /><div className="map-legend"><span><i className="legend-pin legend-address" /> Checked address</span><span><i className="legend-pin legend-asset" /> Catch basin</span><span><i className="legend-pin legend-report" /> Report</span></div></div><div className="map-inspector"><span className="map-overline">Location intelligence</span><h3>{mapCheck?.addressLabel ?? "125 5th Avenue, Manhattan"}</h3><p className="map-verdict">{mapCheck?.message ?? (mapError || "Loading NYC address and drainage data…")}</p><div className="map-facts"><div><strong>{mapCheck?.assets.length ?? "—"}</strong><span>Catch basins nearby</span></div><div><strong>120 m</strong><span>Search radius</span></div><div><strong>{complaints.filter((report) => report.latitude !== null).length}</strong><span>Located reports</span></div></div><p className="map-source">Sources: <a href="https://geosearch.planninglabs.nyc/docs/" target="_blank" rel="noreferrer">NYC Planning GeoSearch ↗</a> · <a href="https://data.cityofnewyork.us/Environment/NYCDEP-Citywide-Catch-Basins/2w2g-fk3i" target="_blank" rel="noreferrer">NYC DEP catch basins ↗</a>. Older reports without coordinates are listed in the queue.</p></div></div>
+        </section>
         <section className="heading-row" aria-labelledby="dashboard-title">
           <div className="hero-backdrop" aria-hidden="true">SIGNAL</div>
           <div className="hero-content">
@@ -324,6 +362,6 @@ export default function Home() {
         <DevOps />
       </div>
     </main>
-    <dialog ref={dialog} className="modal" aria-labelledby="form-title" onClose={() => setShowForm(false)} onCancel={(event) => { if (busy) event.preventDefault(); }}><div className="modal-head"><div><h2 id="form-title">New service report</h2><p>Describe the issue so it can be routed to the right team.</p></div><button className="close-btn" aria-label="Close form" disabled={busy} onClick={() => setShowForm(false)}>×</button></div><form className="form-body" onSubmit={submit}><div><label htmlFor="title">Issue title</label><input id="title" autoFocus required minLength={5} maxLength={120} placeholder="e.g. Pothole near crosswalk" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></div><div><label htmlFor="description">Description</label><textarea id="description" required minLength={10} maxLength={2000} placeholder="What happened? Include details that will help a city team locate and assess the issue." value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></div><div className="form-row"><div><label htmlFor="address">Street address</label><input id="address" required minLength={5} maxLength={200} placeholder="e.g. 125 5th Avenue" value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></div><div><label htmlFor="borough">Borough</label><select id="borough" value={form.borough} onChange={(event) => setForm({ ...form, borough: event.target.value })}>{boroughs.map((borough) => <option key={borough}>{borough}</option>)}</select></div></div>{(inDemo ? demoError : error) && <p className="error" role="alert">{inDemo ? demoError : error}</p>}<div className="form-actions"><button type="button" className="secondary-btn" disabled={busy} onClick={() => setShowForm(false)}>Cancel</button><button type="submit" className="primary-btn" disabled={busy}>{busy ? "Submitting…" : "Submit report"}</button></div></form></dialog>
+    <dialog ref={dialog} className="modal" aria-labelledby="form-title" onClose={() => setShowForm(false)} onCancel={(event) => { if (busy) event.preventDefault(); }}><div className="modal-head"><div><h2 id="form-title">New service report</h2><p>Describe the issue, then check its location on the map.</p></div><button className="close-btn" aria-label="Close form" disabled={busy} onClick={() => setShowForm(false)}>×</button></div><form className="form-body" onSubmit={submit}><div><label htmlFor="title">Issue title</label><input id="title" autoFocus required minLength={5} maxLength={120} placeholder="e.g. Blocked sewer drain" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></div><div><label htmlFor="description">Description</label><textarea id="description" required minLength={10} maxLength={2000} placeholder="What happened? Include details that will help a city team locate and assess the issue." value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></div><div className="form-row"><div><label htmlFor="address">Street address</label><input id="address" required minLength={5} maxLength={200} placeholder="e.g. 125 5th Avenue" value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></div><div><label htmlFor="borough">Borough</label><select id="borough" value={form.borough} onChange={(event) => setForm({ ...form, borough: event.target.value })}>{boroughs.map((borough) => <option key={borough}>{borough}</option>)}</select></div></div><div className="location-step"><div><strong>1 · Check on map</strong><p>NYC address data locates the report. Drainage issues also check public catch basins within 120 m.</p></div><button type="button" className="secondary-btn" disabled={checkingLocation || form.address.trim().length < 5} onClick={() => void checkFormLocation()}>{checkingLocation ? "Checking…" : "Check on map"}</button></div>{formCheck && checkedKey === locationKey(form) && <p className={`location-result ${formCheck.status}`} role="status">{formCheck.message}</p>}{formCheck && checkedKey === locationKey(form) && <div className="form-map"><CityMap reports={[]} check={formCheck} selectedId={null} onSelect={() => {}} /></div>}{mapError && <p className="error" role="alert">{mapError}</p>}{(inDemo ? demoError : error) && <p className="error" role="alert">{inDemo ? demoError : error}</p>}<div className="form-actions"><button type="button" className="secondary-btn" disabled={busy} onClick={() => setShowForm(false)}>Cancel</button><button type="submit" className="primary-btn" disabled={busy || !formCheck || checkedKey !== locationKey(form)}>{busy ? "Submitting…" : "Submit report"}</button></div></form></dialog>
   </div>;
 }

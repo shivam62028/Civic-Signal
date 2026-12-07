@@ -1,6 +1,14 @@
 # Civic Signal
 
-A first version of a civic complaint intake and triage platform. Staff can submit reports, review routing suggestions and possible duplicates, correct categories, and move reports through a simple status workflow.
+A civic complaint intake and triage platform. Staff can inspect the city map, submit reports, review routing suggestions and possible duplicates, correct categories, and move reports through a status workflow.
+
+## Map and location checks
+
+The portal opens with an interactive OpenStreetMap base map. NYC Planning GeoSearch places the entered street address. For descriptions mentioning sewage, sewers, drains, catch basins, stormwater, or flooding, the server queries the NYC DEP [Citywide Catch Basins dataset](https://data.cityofnewyork.us/Environment/NYCDEP-Citywide-Catch-Basins/2w2g-fk3i) for mapped catch basins within 120 metres. The form requires a map check before submission. The server repeats that check and stores the coordinates and check status with the report. Reports with an unlocated address or no nearby mapped basin enter staff review. Existing reports without coordinates remain visible in the queue.
+
+This is **location evidence only**. A mapped catch basin does not prove a sewage blockage, leak, or underground pipe connection. A missing basin does not disprove the complaint. Other issue types get an address check, because this release does not have verified public asset layers for them. Upstream geocoding or asset lookup failures also route to human review. The map is for decision support, not automatic rejection.
+
+Map sources: [NYC Planning GeoSearch](https://geosearch.planninglabs.nyc/docs/), [NYC DEP catch basins](https://data.cityofnewyork.us/Environment/NYCDEP-Citywide-Catch-Basins/2w2g-fk3i), and [OpenStreetMap](https://www.openstreetmap.org/copyright).
 
 For a complete explanation of the architecture, ML evaluation, DevOps setup, limitations, and interview questions, read the [project and interview guide (PDF)](docs/Civic-Signal-Project-Guide.pdf).
 To regenerate it after updating the project, install `reportlab` and run `python scripts/generate-project-guide.py`.

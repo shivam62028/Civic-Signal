@@ -285,6 +285,39 @@ h1 em { font-style: normal; color: #596f65; font-family: Georgia, serif; font-we
 .intake-reasons { list-style: disc; padding-inline-start: 18px; margin: 8px 0; font-size: .85rem; }
 .duplicate-link { margin-top: 8px; }
 .queue-insights { margin-top: 19px; }
+.map-section { margin: 2px 0 20px; overflow: hidden; }
+.map-intro { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 25px 28px; background: linear-gradient(110deg, #1c2847, #31466a); color: #fff; }
+.map-intro h2 { margin: 6px 0 8px; font-size: clamp(1.45rem, 2.6vw, 2.15rem); letter-spacing: -.045em; }
+.map-intro p { max-width: 650px; margin: 0; color: #d8e3f1; line-height: 1.5; font-size: .9rem; }
+.map-kicker, .map-overline { color: #84e5d2; font-size: .71rem; font-weight: 800; text-transform: uppercase; letter-spacing: .15em; }
+.map-intro button { flex: none; background: #8d75ed; }
+.map-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(260px, .75fr); min-height: 405px; }
+.map-visual { position: relative; min-width: 0; background: #dce8e9; }
+.city-map-canvas { width: 100%; height: 405px; z-index: 0; }
+.map-legend { position: absolute; z-index: 500; left: 14px; bottom: 15px; display: flex; flex-wrap: wrap; gap: 11px; padding: 9px 12px; border: 1px solid #d5e2e3; border-radius: 10px; background: #fffffff0; box-shadow: 0 6px 20px #18344027; font-size: .74rem; font-weight: 750; }
+.map-legend span { display: flex; align-items: center; gap: 6px; }
+.legend-pin { width: 10px; height: 10px; border-radius: 50%; background: #2d4675; }
+.legend-asset { background: #17a890; } .legend-report { background: #6853d3; }
+.map-inspector { display: flex; flex-direction: column; padding: 25px; background: #f9fbfd; border-left: 1px solid #e1e7ed; }
+.map-inspector .map-overline { color: #497a88; }
+.map-inspector h3 { margin: 11px 0; font-size: 1.18rem; line-height: 1.25; overflow-wrap: anywhere; }
+.map-verdict { margin: 0; line-height: 1.5; font-size: .87rem; color: #4d5a70; }
+.map-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: auto; padding-top: 26px; }
+.map-facts div { padding: 11px 8px; border-radius: 10px; background: #eaf1f5; }
+.map-facts strong, .map-facts span { display: block; }
+.map-facts strong { color: #243b61; font-size: 1.1rem; }
+.map-facts span { margin-top: 2px; color: #667789; font-size: .7rem; }
+.map-source { margin: 15px 0 0; color: #68778b; font-size: .72rem; line-height: 1.45; }
+.map-source a { color: #4e46a4; }
+.location-step { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px; border: 1px solid #cfdcf0; border-radius: 11px; background: #f5f8ff; }
+.location-step strong { font-size: .87rem; } .location-step p { margin: 3px 0 0; color: #617088; font-size: .77rem; line-height: 1.4; }
+.location-step button { flex: none; }
+.location-result { margin: 0; padding: 11px 12px; border-radius: 9px; background: #e4f6f0; color: #226553; font-size: .82rem; line-height: 1.4; }
+.location-result.no-asset, .location-result.unlocated { background: #fff1de; color: #825619; }
+.form-map { overflow: hidden; border: 1px solid #cfdcf0; border-radius: 11px; }
+.form-map .city-map-canvas { height: 210px; }
+@media (max-width: 960px) { .map-layout { grid-template-columns: 1fr; } .map-inspector { border-left: 0; border-top: 1px solid #e1e7ed; } .map-facts { margin-top: 0; } }
+@media (max-width: 550px) { .sidebar nav { grid-template-columns: repeat(5, minmax(0, 1fr)); } .nav-item { gap: 2px; padding-inline: 2px; font-size: .7rem; } .map-intro { display: block; padding: 20px; } .map-intro button { margin-top: 16px; width: 100%; } .city-map-canvas { height: 330px; } .map-legend { right: 9px; left: 9px; bottom: 9px; gap: 6px; justify-content: space-between; font-size: .63rem; } .map-inspector { padding: 20px; } .location-step { align-items: stretch; flex-direction: column; } }
 .insights-header { align-items: center; }
 .insights-total { flex: none; padding: 7px 11px; border: 1px solid #d9e5df; border-radius: 999px; background: #eff6f2; color: #406959; font-size: .77rem; font-weight: 800; }
 .insights-body { padding: clamp(15px, 2.2vw, 26px); background: linear-gradient(145deg, #fff 45%, #f8faf7); }
