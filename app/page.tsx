@@ -34,6 +34,29 @@ export default function Home() {
     if (showForm && !element?.open) element?.showModal();
     if (!showForm && element?.open) element.close();
   }, [showForm]);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
+
+    const targets = document.querySelectorAll<HTMLElement>(".stats, .workspace > .panel, .model-lab, .devops");
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("is-visible");
+        observer.unobserve(entry.target);
+      });
+    }, { threshold: 0.1, rootMargin: "0px 0px -5% 0px" });
+
+    targets.forEach((target) => {
+      target.classList.add("scroll-reveal");
+      observer.observe(target);
+    });
+    document.documentElement.classList.add("reveal-enabled");
+
+    return () => {
+      observer.disconnect();
+      document.documentElement.classList.remove("reveal-enabled");
+    };
+  }, []);
   const [form, setForm] = useState({ title: "", description: "", address: "", borough: "Manhattan" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

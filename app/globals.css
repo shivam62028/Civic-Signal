@@ -56,6 +56,18 @@ textarea { min-height: 108px; resize: vertical; }
 .avatar { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: linear-gradient(150deg, #f3efff, #ded8ff); color: #5345a1; font-weight: 750; box-shadow: 0 2px #cfc8f6; }
 .content { max-width: 1570px; margin: auto; padding: 28px clamp(18px, 3vw, 42px) 52px; }
 
+.reveal-enabled .scroll-reveal {
+  transform-origin: center bottom;
+  transition: opacity .75s ease, transform .85s cubic-bezier(.2, .75, .18, 1), filter .85s ease;
+}
+.reveal-enabled .scroll-reveal:not(.is-visible) {
+  opacity: 0;
+  filter: blur(7px);
+  transform: perspective(1100px) translate3d(0, 64px, -90px) rotateX(5deg);
+}
+.reveal-enabled .scroll-reveal.is-visible { opacity: 1; filter: blur(0); transform: none; }
+.reveal-enabled .workspace > .scroll-reveal:nth-child(2) { transition-delay: .1s; }
+
 .heading-row {
   position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; min-height: clamp(470px, 43vw, 640px); margin-bottom: 28px;
   padding: 48px clamp(28px, 5vw, 76px) 70px; border: 1px solid #d8d6d0; border-radius: 23px; color: #252638;
@@ -336,6 +348,8 @@ h1 em { font-style: normal; color: #596f65; font-family: Georgia, serif; font-we
   .hero-bottom { left: 24px; right: 24px; bottom: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .reveal-enabled .scroll-reveal { opacity: 1; filter: none; transform: none; transition: none; }
   .hero-scene, .scene-pin, .scene-card { animation: none; }
   .hero-primary:hover { transform: none; }
 }
