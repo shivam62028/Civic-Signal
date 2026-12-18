@@ -424,7 +424,7 @@ h1 em { font-style: normal; color: #596f65; font-family: Georgia, serif; font-we
 .devops-kicker { margin-bottom: 5px; color: #6553ad; font-size: .74rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .devops-chip { flex: none; padding: 6px 10px; border: 1px solid #d6d0f4; border-radius: 20px; background: #f3f0ff; color: #51418f; font-size: .77rem; font-weight: 750; }
 .devops-body { padding: 20px; }
-.devops-flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.devops-flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .devops-flow li { position: relative; min-width: 0; padding: 15px; border: 1px solid #e2dff2; border-radius: 12px; background: linear-gradient(150deg, #fff, #f9f8ff); box-shadow: 0 2px #ebe7f7; }
 .devops-step { display: inline-grid; place-items: center; width: 29px; height: 29px; border-radius: 8px; background: #e7e0fd; color: #5742a8; font-size: .78rem; font-weight: 800; }
 .devops h3 { margin: 10px 0 5px; font-size: .98rem; }

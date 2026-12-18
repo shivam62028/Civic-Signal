@@ -1,0 +1,12 @@
+.git
+.github
+.next
+node_modules
+outputs
+work
+coverage
+.env*
+.dev.vars*
+*.pem
+docs
+ml

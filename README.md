@@ -51,7 +51,17 @@ The complaints table is created on the first database request. On Vercel, import
 
 ## DevOps and deployment
 
-The portal's DevOps section shows the source → CI → Vercel → Neon path and includes an on-demand database health check at `/api/health`. GitHub Actions runs `npm ci`, lint, and a production build for pushes and pull requests. Vercel deploys `main` independently of that workflow; CI is not a required deployment gate. See the [operations guide](docs/operations.md) for setup, verification, troubleshooting, rollback, and honest interview talking points.
+The worker portal's DevOps section shows the source → CI → Vercel → Neon path and can run two checks: `/api/live` confirms that the API responds, while `/api/health` verifies its Postgres connection. GitHub Actions installs locked dependencies, lints, builds, then builds a Docker image and runs a smoke test against the app with Postgres. Vercel deploys `main` independently of that workflow; CI is not a required deployment gate.
+
+To exercise the same container stack locally, install Docker and run:
+
+```powershell
+docker compose up -d --build --wait
+npm run smoke
+docker compose down
+```
+
+The Compose password is only for the local demo database. The database is not published on a host port. See the [operations guide](docs/operations.md) for the service diagram, failure diagnosis, rollback, and interview talking points.
 
 ## Trained complaint routing
 

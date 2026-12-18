@@ -3,15 +3,30 @@
 ## Architecture and delivery
 
 ```text
-Developer → GitHub main ─────────────→ Vercel production (Next.js UI + API)
-                │                                  │
-                └→ GitHub Actions CI                └→ Neon Postgres
-                   npm ci / lint / build                DATABASE_URL
+Developer → GitHub main ───────────────→ Vercel production (Next.js UI + API)
+                │                                    │
+                └→ GitHub Actions CI                  └→ Neon Postgres
+                   npm ci → lint → build                  DATABASE_URL
+                   Docker image → Compose + Postgres
+                   liveness + readiness + API smoke test
 ```
 
-GitHub Actions runs `.github/workflows/ci.yml` for pushes to `main`, pull requests, and manual dispatches. It checks out the source, installs exact locked dependencies on Node 22, lints, and builds. Vercel independently builds and deploys `main`; a successful CI run is **not currently required** before a Vercel deployment. Use a protected branch with required checks if that gate becomes necessary.
+GitHub Actions runs `.github/workflows/ci.yml` for pushes to `main`, pull requests, and manual dispatches. The `verify` job installs exact locked dependencies on Node 22, lints, and builds. The dependent `container-smoke` job builds the standalone Docker image, starts the app with a disposable Postgres container, and runs `scripts/smoke.mjs`. The script waits for readiness, then checks liveness, the database-backed complaints API, both portal pages, and an ML routing prediction. Failure logs are retained in the Actions output; CI removes the disposable stack afterward.
 
-Vercel hosts the Next.js UI and API in one project with repository root `./`. The `ml` directory contains training and audit scripts; it is not a separate production service. The deployed model artifact is loaded by the API for routing, while complaint records live in Neon Postgres.
+Vercel independently builds and deploys `main`; a successful CI run is **not currently required** before a Vercel deployment. Protect `main` and require both CI jobs before merging if a strict gate is needed. The Docker image is a reproducible self-hosting exercise, not the image Vercel runs.
+
+Vercel hosts the Next.js UI and API in one project with repository root `./`. The `ml` directory contains training and audit scripts; it is not a separate production service. The deployed model artifact is loaded by the API for routing, while complaint records live in Neon Postgres. `next.config.ts` also produces a standalone server for the Docker image. The image uses a multi-stage build and runs as the non-root `node` user.
+
+## Run the container stack locally
+
+```powershell
+docker compose up -d --build --wait
+npm run smoke
+docker compose logs --tail=100 app
+docker compose down
+```
+
+The app is at `http://localhost:3000`. Compose gives Postgres a named volume so data survives `docker compose down`; use `docker compose down -v` only when you intentionally want to discard the local demo database. The local password in `compose.yaml` is for this isolated demo, and Postgres has no host port. Set a different secret and network boundary for any shared environment. Docker is optional for the production Vercel deployment.
 
 ## Environment and data
 
@@ -24,11 +39,11 @@ Vercel hosts the Next.js UI and API in one project with repository root `./`. Th
 
 1. Open a pull request and review the CI result, model impact, and any database change.
 2. Merge to `main` to trigger the Vercel build. Check that the new deployment says **Ready** and is assigned to the production domain.
-3. Open `/api/health` on the deployment. `200` with `status: "ok"` means the API reached Postgres; `503` means the database check failed. The endpoint returns no credentials or complaint data.
+3. Open `/api/live` and `/api/health` on the deployment. Liveness `200` means the app responds. Readiness `200` with `status: "ok"` means the API reached Postgres; `503` means the database check failed. Neither endpoint returns credentials or complaint data.
 4. Check the portal loads reports, submit a clearly marked test report, reload to verify persistence, and move the test report to Resolved. There is no delete control in the current portal.
 5. If a check fails, inspect Vercel build logs for build problems and runtime logs for API errors. Check the Neon integration and `DATABASE_URL` in Vercel settings; redeploy after changing environment variables.
 
-The health endpoint is an on-demand diagnostic, not an uptime monitor or alerting system. Avoid probing it so frequently that the free database stays awake continuously.
+The health endpoints are on-demand diagnostics, not an uptime monitor or alerting system. Avoid probing database readiness so frequently that the free database stays awake continuously.
 
 ## Recover from a bad release
 
@@ -37,7 +52,8 @@ Use Vercel's deployment history to roll back or promote the last known good depl
 ## Interview talking points and current limits
 
 - **Repeatable builds:** `npm ci` installs the versions from `package-lock.json`; CI and Vercel both run a Next.js production build.
+- **Container delivery:** The Dockerfile separates dependency installation, build, and runtime stages. Compose starts a local database and healthchecks both services; CI exercises the assembled stack.
 - **Secrets:** `DATABASE_URL` is managed by the Vercel/Neon integration and accessed only by server code.
-- **Health and diagnosis:** `/api/health` tests the database connection without revealing secrets. Logs and provider dashboards are the current diagnostic tools.
+- **Health and diagnosis:** `/api/live` checks the process; `/api/health` tests the database connection without revealing secrets. Logs and provider dashboards are the current diagnostic tools.
 - **Release recovery:** Vercel supports reverting code deployments. Database recovery is a separate operation.
-- **Next improvements:** require CI checks before merge, add automated API tests and migrations, protect staff actions with authentication, set up uptime alerts, and define backup and restore drills. These are not implemented yet.
+- **Next improvements:** require CI checks before merge, add versioned database migrations, protect staff actions with authentication, set up uptime alerts, and define backup and restore drills. These are not implemented yet.
