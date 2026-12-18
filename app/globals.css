@@ -359,6 +359,7 @@ h1 em { font-style: normal; color: #596f65; font-family: Georgia, serif; font-we
 .resident-address-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 2px; }
 .resident-address-row > div { min-width: 0; }
 .resident-address-row label { display: block; margin-bottom: 7px; }
+.resident-address-hint { margin: -2px 0 0; color: #6c7786; font-size: .75rem; line-height: 1.4; }
 .resident-check-btn { margin-top: 6px; min-height: 41px; }
 .resident-caveat { margin: 0; color: #6c7786; font-size: .75rem; line-height: 1.4; }
 .resident-submit { min-height: 46px; margin-top: 4px; }
