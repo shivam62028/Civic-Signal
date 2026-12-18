@@ -15,7 +15,7 @@ GitHub Actions runs `.github/workflows/ci.yml` for pushes to `main`, pull reques
 
 Vercel independently builds and deploys `main`; a successful CI run is **not currently required** before a Vercel deployment. Protect `main` and require both CI jobs before merging if a strict gate is needed. The Docker image is a reproducible self-hosting exercise, not the image Vercel runs.
 
-Vercel hosts the Next.js UI and API in one project with repository root `./`. The `ml` directory contains training and audit scripts; it is not a separate production service. The deployed model artifact is loaded by the API for routing, while complaint records live in Neon Postgres. `next.config.ts` also produces a standalone server for the Docker image. The image uses a multi-stage build and runs as the non-root `node` user.
+Vercel hosts the Next.js UI and API in one project with repository root `./`. The `ml` directory contains training and audit scripts; it is not a separate production service. The deployed model artifact is loaded by the API for routing, while complaint records live in Neon Postgres. The Docker build sets `CONTAINER_BUILD=1` so `next.config.ts` produces a standalone server only for that image; Vercel uses its normal build output. The image uses a multi-stage build and runs as the non-root `node` user.
 
 ## Run the container stack locally
 

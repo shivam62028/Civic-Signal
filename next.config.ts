@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  output: process.env.CONTAINER_BUILD === "1" ? "standalone" : undefined,
 };
 
 export default nextConfig;
