@@ -11,7 +11,7 @@ Developer → GitHub main → GitHub Actions CI → release branch → Vercel pr
 
 GitHub Actions runs `.github/workflows/ci.yml` for pushes to `main`, pull requests, and manual dispatches. The `verify` job installs exact locked dependencies on Node 22, lints, and builds. The dependent `container-smoke` job builds the standalone Docker image, starts the app with a disposable Postgres container, and runs `scripts/smoke.mjs`. The script waits for readiness, then checks liveness, the database-backed complaints API, both portal pages, and an ML routing prediction. Failure logs are retained in the Actions output; CI removes the disposable stack afterward.
 
-The `promote` job runs only after `verify` and `container-smoke` pass, and advances `release` to that exact commit. Vercel's Production environment tracks `release`. Protect `release` against direct pushes and require the CI checks on that branch for a strict repository-level gate. The Docker image is a reproducible self-hosting exercise, not the image Vercel runs.
+The `promote` job runs only after `verify` and `container-smoke` pass, and advances `release` to that exact commit. It then calls the private Vercel Deploy Hook for `release` because pushes made with GitHub Actions' token do not start a Vercel build here. Vercel's Production environment tracks `release`. GitHub branch protection requires both CI checks on `release`, including for administrators, and blocks force pushes and deletion. The Docker image is a reproducible self-hosting exercise, not the image Vercel runs.
 
 Vercel hosts the Next.js UI and API in one project with repository root `./`. The `ml` directory contains training and audit scripts; it is not a separate production service. The deployed model artifact is loaded by the API for routing, while complaint records live in Neon Postgres. The Docker build sets `CONTAINER_BUILD=1` so `next.config.ts` produces a standalone server only for that image; Vercel uses its normal build output. The image uses a multi-stage build and runs as the non-root `node` user.
 
@@ -55,4 +55,4 @@ Use Vercel's deployment history to roll back or promote the last known good depl
 - **Secrets:** `DATABASE_URL` is managed by Vercel/Neon. Worker, cron, metrics, and email credentials stay in server environment settings.
 - **Health and diagnosis:** `/api/live` checks the process; `/api/health` tests the database connection without revealing secrets. Logs and provider dashboards are the current diagnostic tools.
 - **Release recovery:** Vercel supports reverting code deployments. Database recovery is a separate operation.
-- **Next improvements:** versioned database migrations, direct-push protection on `release`, external alert routing, independent freeform ML evaluation, and backup/restore drills.
+- **Next improvements:** versioned database migrations, external alert routing, independent freeform ML evaluation, and backup/restore drills.

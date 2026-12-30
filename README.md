@@ -53,7 +53,7 @@ Create a salted password hash with `WORKER_PASSWORD` and `node scripts/create-wo
 
 ## DevOps and deployment
 
-The worker portal's DevOps section shows the source → CI → release → Vercel → Neon path. GitHub Actions installs locked dependencies, lints, builds, then runs an integration smoke test with Postgres. Only a successful workflow promotes `main` to `release`, which Vercel tracks as its production branch. Restrict direct pushes to `release` in GitHub to make this an enforced repository policy.
+The worker portal's DevOps section shows the source → CI → release → Vercel → Neon path. GitHub Actions installs locked dependencies, lints, builds, then runs an integration smoke test with Postgres. Only a successful workflow promotes `main` to `release` and triggers its private Vercel Deploy Hook. Vercel tracks `release` as its production branch. GitHub branch protection requires both CI checks on `release` and blocks force pushes and deletion.
 
 To exercise the same container stack locally, install Docker and run:
 

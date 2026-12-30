@@ -69,3 +69,9 @@ jobs:
           git fetch origin release
           git merge-base --is-ancestor origin/release HEAD
           git push origin HEAD:release
+      - name: Trigger production deployment
+        env:
+          VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          test -n "$VERCEL_DEPLOY_HOOK"
+          curl --fail --silent --show-error --request POST "$VERCEL_DEPLOY_HOOK" > /dev/null
