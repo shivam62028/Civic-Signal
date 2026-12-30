@@ -49,6 +49,10 @@ assert.equal(created.status, 201);
 const report = (await created.json()).complaint;
 assert.equal(report.hasEvidence, 1);
 assert.ok(report.dueAt);
+const tracked = await get(`/api/track/${report.id}`);
+assert.equal(tracked.response.status, 200);
+assert.equal(tracked.body.report.id, report.id);
+assert.equal(tracked.body.report.title, report.title);
 const evidencePath = `/api/complaints/${report.id}/evidence`;
 assert.equal((await fetch(new URL(evidencePath, base))).status, 401);
 assert.equal((await fetch(new URL(evidencePath, base), { headers: { Cookie: workerCookie } })).status, 200);
@@ -77,5 +81,12 @@ const prediction = await fetch(new URL("/api/routing-preview", base), {
 assert.equal(prediction.status, 200);
 const result = await prediction.json();
 assert.equal(typeof result.routing.category, "string");
+const pothole = await fetch(new URL("/api/routing-preview", base), {
+  method: "POST", headers: { "Content-Type": "application/json", Origin: origin }, body: JSON.stringify({ text: "Pothole near bus stop" }),
+});
+assert.equal(pothole.status, 200);
+const potholeResult = await pothole.json();
+assert.equal(potholeResult.routing.category, "Roads");
+assert.ok(potholeResult.reviewReasons.length > 0);
 
 console.log("Smoke test passed: health, staff auth, roles, evidence, audit, reports, and ML routing.");

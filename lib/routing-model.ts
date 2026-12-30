@@ -39,8 +39,13 @@ export function predictRoute(text: string) {
 }
 
 export function routeComplaint(text: string, prediction = predictRoute(text)) {
-  if (prediction.confidence >= 45) return prediction;
-
   const baseline = suggestCategory(text);
+  // A generic "Other" prediction should not hide a plainly named city asset.
+  // Keep the fallback reviewable rather than presenting it as a confident model result.
+  const explicitAssets = new Set(["pothole", "sidewalk", "crosswalk", "asphalt", "garbage", "rubbish", "litter", "recycling", "streetlight", "street light", "sewer", "hydrant", "playground"]);
+  if (prediction.category === "Other" && baseline.matched.some((word) => explicitAssets.has(word))) {
+    return { ...baseline, modelVersion: "keyword-fallback" };
+  }
+  if (prediction.confidence >= 45) return prediction;
   return { ...baseline, modelVersion: "keyword-fallback" };
 }
