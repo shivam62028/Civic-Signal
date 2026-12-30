@@ -1,4 +1,4 @@
-import { authenticate, authConfigured, createSession, sameOrigin, SESSION_COOKIE } from "../../../../lib/worker-auth";
+import { authenticate, authConfigured, createSession, sameOrigin, secureCookieAttribute, SESSION_COOKIE } from "../../../../lib/worker-auth";
 import { rateLimit } from "../../../../lib/rate-limit";
 import { readJsonBody } from "../../../../lib/request-body";
 
@@ -11,7 +11,7 @@ export async function POST(request: Request) {
     const session = authenticate(String(body.username ?? ""), String(body.password ?? ""));
     if (!session) return Response.json({ error: "Invalid username or password." }, { status: 401 });
     const response = Response.json({ username: session.username, role: session.role });
-    response.headers.set("Set-Cookie", `${SESSION_COOKIE}=${createSession(session)}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=28800`);
+    response.headers.set("Set-Cookie", `${SESSION_COOKIE}=${createSession(session)}; HttpOnly${secureCookieAttribute(request)}; SameSite=Strict; Path=/; Max-Age=28800`);
     return response;
   } catch {
     return Response.json({ error: "Sign-in is temporarily unavailable." }, { status: 503 });

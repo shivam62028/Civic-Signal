@@ -5,6 +5,12 @@ export type WorkerRole = "worker" | "admin";
 export type WorkerSession = { username: string; role: WorkerRole; expires: number };
 export const SESSION_COOKIE = "civic_worker_session";
 
+export function secureCookieAttribute(request: Request) {
+  const url = new URL(request.url);
+  const localHttp = url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  return localHttp ? "" : "; Secure";
+}
+
 function signingKey() {
   const secret = process.env.WORKER_SESSION_SECRET;
   if (!secret || secret.length < 32) return null;

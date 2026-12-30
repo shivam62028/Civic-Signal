@@ -35,6 +35,7 @@ for (const [path, expected] of [["/", "Your neighbourhood."], ["/worker", "Worke
 async function login(username) {
   const response = await fetch(new URL("/api/worker/login", base), { method: "POST", headers: { "Content-Type": "application/json", Origin: origin }, body: JSON.stringify({ username, password: "CivicLocalWorkerPass2026!" }) });
   assert.equal(response.status, 200);
+  assert.ok(!response.headers.get("set-cookie").includes("; Secure"), "HTTP localhost must accept the worker session cookie");
   return response.headers.get("set-cookie").split(";")[0];
 }
 const adminCookie = await login("demo");
