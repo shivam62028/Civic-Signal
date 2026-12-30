@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import audit from "../lib/routing-audit.json";
 import metrics from "../lib/routing-metrics.json";
 
@@ -24,6 +24,11 @@ export function RoutingDemo() {
   const [result, setResult] = useState<Result>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [livePerformance, setLivePerformance] = useState<{ reviewed: number; agreed: number; agreement: number | null } | null>(null);
+
+  useEffect(() => {
+    void fetch("/api/worker/ml-performance", { cache: "no-store" }).then((response) => response.ok ? response.json() as Promise<{ reviewed: number; agreed: number; agreement: number | null }> : null).then((data) => setLivePerformance(data)).catch(() => {});
+  }, []);
 
   async function predict(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -110,6 +115,8 @@ export function RoutingDemo() {
             </tbody>
           </table>
           <p>Freeform reports may perform differently. The score measures how strongly the model favors its top category.</p>
+          <h3>Freeform resident feedback</h3>
+          <p>{livePerformance?.reviewed ? `${livePerformance.agreed} of ${livePerformance.reviewed} staff-checked reports kept the model's suggested category (${percent(livePerformance.agreement!)} agreement). This is operational feedback, not independent test accuracy.` : "Collecting staff-checked resident reports. A freeform accuracy claim needs a separate labeled test set."}</p>
           <a href={metrics.source} target="_blank" rel="noreferrer">View the NYC 311 dataset on Kaggle</a>
         </div>
       </div>

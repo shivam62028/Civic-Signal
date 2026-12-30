@@ -6,7 +6,7 @@ export function reviewReasons(suggestion: { category: string; confidence: number
   if (duplicateOf) reasons.push("Possible duplicate");
   if (suggestion.category === "Other") reasons.push("No specific department matched");
   if (suggestion.modelVersion === "keyword-fallback") reasons.push("Keyword fallback used");
-  if (suggestion.confidence < 65) reasons.push("Routing score below 65%");
+  if (suggestion.confidence < 75) reasons.push("Routing score below 75% — staff review required");
   return reasons;
 }
 

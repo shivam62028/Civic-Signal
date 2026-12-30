@@ -360,6 +360,22 @@ h1 em { font-style: normal; color: #596f65; font-family: Georgia, serif; font-we
 .resident-address-row > div { min-width: 0; }
 .resident-address-row label { display: block; margin-bottom: 7px; }
 .resident-address-hint { margin: -2px 0 0; color: #6c7786; font-size: .75rem; line-height: 1.4; }
+.worker-login { min-height: 100vh; display: grid; place-items: center; background: #f1f4f8; padding: 24px; }
+.worker-login-card { width: min(100%, 440px); padding: 32px; border: 1px solid #d8deeb; border-radius: 20px; background: #fff; box-shadow: 0 18px 55px #26375519; }
+.worker-login-card h1 { margin: 12px 0; color: #1e2b48; }
+.worker-login-card p { color: #66758d; line-height: 1.5; }
+.worker-login-card form { display: grid; gap: 10px; margin: 24px 0; }
+.worker-login-card label { font-weight: 700; }
+.worker-login-card input { width: 100%; }
+.worker-login-card button { margin-top: 8px; }
+.worker-signout { border: 0; background: transparent; color: inherit; cursor: pointer; text-decoration: underline; }
+.report-operations { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 0; font-size: .85rem; }
+.audit-panel { border-top: 1px solid #dce2eb; margin-top: 20px; padding-top: 16px; font-size: .84rem; }
+.audit-panel ul { list-style: none; padding: 0; margin: 10px 0 0; }
+.audit-panel li { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid #edf0f5; }
+.audit-panel small { color: #718096; }
+.audit-panel .audit-details { display: block; margin-top: 3px; overflow-wrap: anywhere; }
+.category-confirm { margin-top: 10px; }
 .resident-check-btn { margin-top: 6px; min-height: 41px; }
 .resident-caveat { margin: 0; color: #6c7786; font-size: .75rem; line-height: 1.4; }
 .resident-submit { min-height: 46px; margin-top: 4px; }

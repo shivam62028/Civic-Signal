@@ -1,8 +1,10 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "../../../../db";
 import { complaints } from "../../../../db/schema";
+import { rateLimit } from "../../../../lib/rate-limit";
 
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  if (!await rateLimit(request, "track-report", 60, 3600)) return Response.json({ error: "Too many lookups. Try again later." }, { status: 429 });
   const { id } = await params;
   if (!/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(id)) return Response.json({ error: "Enter a valid report reference." }, { status: 400 });
   try {

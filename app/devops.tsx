@@ -8,7 +8,7 @@ const steps = [
   { number: "01", title: "Source", body: "GitHub keeps the application and model artifacts versioned. Pull requests and pushes to main start CI." },
   { number: "02", title: "Verify", body: "GitHub Actions installs locked dependencies, runs ESLint, and builds the Next.js app on Node 22." },
   { number: "03", title: "Smoke test", body: "CI builds the Docker image, starts Postgres, and checks both portals, the APIs, and ML routing." },
-  { number: "04", title: "Deploy", body: "Vercel deploys main independently. The same source can run in a standalone container." },
+  { number: "04", title: "Promote", body: "Only after both CI jobs pass does GitHub Actions move the verified commit to release. Vercel deploys release to production." },
   { number: "05", title: "Persist", body: "Neon stores production reports. The connection string stays in server environment settings." },
 ];
 
@@ -47,7 +47,7 @@ export function DevOps() {
         <div className="devops-health"><div><h3>Runtime checks</h3><p>Liveness checks the app process. Readiness checks the database. Neither endpoint returns credentials or report data.</p></div><div className="devops-health-actions"><button type="button" className="secondary-btn" onClick={() => void checkHealth()} disabled={checking}>{checking ? "Checking…" : "Run health checks"}</button><span className={`devops-status ${live ? "is-ok" : error ? "is-error" : ""}`} role="status">{checking ? "Checking" : live ? "API responding" : error ? "API check failed" : "Not checked"}</span><span className={`devops-status ${health?.status === "ok" ? "is-ok" : error ? "is-error" : ""}`}>{health?.status === "ok" ? "Database connected" : error ? "Database check failed" : "Database not checked"}</span></div>{health?.status === "ok" && <small>Last checked {new Date(health.checkedAt).toLocaleString()}</small>}{error && <p className="devops-error" role="alert">{error}</p>}</div>
         <div className="devops-links"><h3>Explore the implementation</h3><p>Review the pipeline, container setup, smoke test, and recovery runbook.</p><div><a href="https://github.com/shivam62028/Civic-Signal/blob/main/.github/workflows/ci.yml" target="_blank" rel="noreferrer">CI workflow ↗</a><a href="https://github.com/shivam62028/Civic-Signal/blob/main/Dockerfile" target="_blank" rel="noreferrer">Dockerfile ↗</a><a href="https://github.com/shivam62028/Civic-Signal/blob/main/compose.yaml" target="_blank" rel="noreferrer">Local stack ↗</a><a href="https://github.com/shivam62028/Civic-Signal/blob/main/docs/operations.md" target="_blank" rel="noreferrer">Operations guide ↗</a></div></div>
       </div>
-      <p className="devops-note">CI and Vercel builds run independently. A passing CI run is not currently a production deployment gate.</p>
+      <p className="devops-note">The production branch tracks release. The pipeline promotes only verified main commits; protect release from direct pushes in GitHub settings.</p>
     </div>
   </section>;
 }

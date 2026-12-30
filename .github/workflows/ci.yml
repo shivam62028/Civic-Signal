@@ -49,3 +49,23 @@ jobs:
       - name: Stop the test stack
         if: always()
         run: docker compose down -v
+
+  promote:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [verify, container-smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: civic-production-release
+      cancel-in-progress: false
+    steps:
+      - name: Check out verified commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Promote verified commit to release branch
+        run: |
+          git fetch origin release
+          git merge-base --is-ancestor origin/release HEAD
+          git push origin HEAD:release

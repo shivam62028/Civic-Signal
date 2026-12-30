@@ -15,6 +15,11 @@ export const complaints = pgTable("complaints", {
   modelVersion: text("model_version").notNull().default("keyword-rules"),
   status: text("status").notNull().default("new"),
   duplicateOf: text("duplicate_of"),
+  contactEmail: text("contact_email"),
+  dueAt: text("due_at"),
+  escalatedAt: text("escalated_at"),
+  hasEvidence: integer("has_evidence").notNull().default(0),
+  categoryReviewedAt: text("category_reviewed_at"),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 });

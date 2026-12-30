@@ -1,0 +1,10 @@
+{
+  "title": "Civic Signal operations",
+  "uid": "civic-signal-operations",
+  "schemaVersion": 39,
+  "panels": [
+    { "id": 1, "type": "stat", "title": "Total reports", "gridPos": { "h": 8, "w": 8, "x": 0, "y": 0 }, "targets": [{ "expr": "civic_reports_count" }] },
+    { "id": 2, "type": "stat", "title": "Overdue reports", "gridPos": { "h": 8, "w": 8, "x": 8, "y": 0 }, "targets": [{ "expr": "civic_reports_overdue" }] },
+    { "id": 3, "type": "timeseries", "title": "Reports by status", "gridPos": { "h": 8, "w": 24, "x": 0, "y": 8 }, "targets": [{ "expr": "civic_reports_total", "legendFormat": "{{status}}" }] }
+  ]
+}

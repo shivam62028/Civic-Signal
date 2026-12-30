@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CATEGORIES, duplicateScore, reviewReasons } from "../lib/triage";
 import { RoutingDemo } from "./routing-demo";
 import { DevOps } from "./devops";
@@ -10,7 +11,7 @@ import { QueueInsights } from "./queue-insights";
 import { CityMap } from "./city-map";
 import type { LocationCheck } from "../lib/location-check";
 
-type Complaint = { id: string; title: string; description: string; address: string; borough: string; latitude: number | null; longitude: number | null; locationStatus: string | null; category: string; suggestedCategory: string; confidence: number; modelVersion: string; status: string; duplicateOf: string | null; createdAt: string; updatedAt: string };
+type Complaint = { id: string; title: string; description: string; address: string; borough: string; latitude: number | null; longitude: number | null; locationStatus: string | null; category: string; suggestedCategory: string; confidence: number; modelVersion: string; status: string; duplicateOf: string | null; dueAt?: string | null; escalatedAt?: string | null; hasEvidence?: number; categoryReviewedAt?: string | null; createdAt: string; updatedAt: string };
 type ReportInput = Pick<Complaint, "title" | "description" | "address" | "borough">;
 const boroughs = ["Bronx", "Brooklyn", "Manhattan", "Queens", "Staten Island"];
 const statusLabel: Record<string, string> = { new: "New", review: "Needs review", progress: "In progress", resolved: "Resolved" };
@@ -55,7 +56,8 @@ async function createDemoReport(input: ReportInput, reports: Complaint[], locati
   };
 }
 
-export default function Home() {
+export default function Home({ username, role }: { username: string; role: "worker" | "admin" }) {
+  const router = useRouter();
   const [liveReports, setLiveReports] = useState<Complaint[]>([]);
   const [demoReports, setDemoReports] = useState<Complaint[] | null>(null);
   const inDemo = demoReports !== null;
@@ -155,6 +157,15 @@ export default function Home() {
     ? Number(b.status === "review") - Number(a.status === "review") || a.confidence - b.confidence
     : b.createdAt.localeCompare(a.createdAt)), [complaints, search, statusFilter, boroughFilter, categoryFilter, queueSort]);
   const selected = visible.find((item) => item.id === selectedId) ?? visible[0] ?? null;
+  const selectedReportId = selected?.id;
+  const selectedUpdatedAt = selected?.updatedAt;
+  const [auditEvents, setAuditEvents] = useState<Array<{ actor: string; action: string; details: Record<string, unknown>; created_at: string }>>([]);
+  useEffect(() => {
+    if (!selectedReportId || inDemo) return;
+    let active = true;
+    void fetch(`/api/complaints/${selectedReportId}/audit`, { cache: "no-store" }).then((response) => response.json() as Promise<{ events?: typeof auditEvents }>).then((data) => { if (active) setAuditEvents(data.events ?? []); }).catch(() => { if (active) setAuditEvents([]); });
+    return () => { active = false; };
+  }, [selectedReportId, selectedUpdatedAt, inDemo]);
   const duplicate = complaints.find((item) => item.id === selected?.duplicateOf);
   const intakeReasons = selected ? reviewReasons({
     category: selected.suggestedCategory, confidence: selected.confidence, modelVersion: selected.modelVersion,
@@ -226,17 +237,17 @@ export default function Home() {
     catch (cause) { (inDemo ? setDemoError : setError)(cause instanceof Error ? cause.message : "Could not submit report"); }
     finally { setBusy(false); }
   }
-  async function update(patch: { status?: string; category?: string }) {
+  async function update(patch: { status?: string; category?: string; confirmCategory?: boolean }) {
     if (!selected) return;
     if (inDemo) {
       setDemoReports((current) => current?.map((item) => item.id === selected.id
-        ? { ...item, ...patch, updatedAt: new Date().toISOString() } : item) ?? null);
+        ? { ...item, ...patch, categoryReviewedAt: patch.confirmCategory || patch.category ? new Date().toISOString() : item.categoryReviewedAt, updatedAt: new Date().toISOString() } : item) ?? null);
       setNotice("Demo report updated.");
       return;
     }
     setBusy(true); setError(""); setNotice("");
     try {
-      const response = await fetch("/api/complaints", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: selected.id, status: patch.status ?? selected.status, category: patch.category ?? selected.category }) });
+      const response = await fetch("/api/complaints", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: selected.id, status: patch.status ?? selected.status, category: patch.category ?? selected.category, confirmCategory: patch.confirmCategory }) });
       const data = await response.json() as { error?: string; complaint: Complaint };
       if (!response.ok) throw new Error(data.error ?? "Could not update report");
       setLiveReports((current) => current.map((item) => item.id === data.complaint.id ? data.complaint : item));
@@ -264,7 +275,7 @@ export default function Home() {
     <main className="main" id="overview">
       <header className="topbar">
         <div className="topbar-left"><strong>Worker workspace</strong><span aria-hidden="true">/</span><span>Service requests</span></div>
-        <div className="topbar-right"><span className="avatar" aria-hidden="true">CS</span><span>{inDemo ? "Demo workspace" : "Staff workspace"}</span></div>
+        <div className="topbar-right"><span className="avatar" aria-hidden="true">CS</span><span>{inDemo ? "Demo workspace" : `${username} · ${role}`}</span><button type="button" className="worker-signout" onClick={async () => { await fetch("/api/worker/logout", { method: "POST" }); router.push("/worker/login"); router.refresh(); }}>Sign out</button></div>
       </header>
       <div className="content">
         <section className="map-section panel" id="city-map" aria-labelledby="city-map-title">
@@ -348,14 +359,14 @@ export default function Home() {
             }}><span className="row-icon">{item.category === "Roads" ? "▰" : item.category === "Water" ? "◈" : item.category === "Noise" ? "◉" : "◇"}</span><span><span className="row-title">{item.title}</span><span className="row-meta">{item.address} · {item.borough}</span><span className="row-tags"><span className="badge category">{item.category}</span><span className={`badge ${item.status}`}>{statusLabel[item.status]}</span>{item.duplicateOf && <span className="badge duplicate">Possible duplicate</span>}</span></span><span className="row-time">{when(item.createdAt)}</span></button>) : loading && !inDemo ? <div className="empty" role="status">Loading reports…</div> : <div className="empty"><div className="empty-icon" aria-hidden="true">▤</div><strong>{complaints.length ? "No matching reports" : "No reports yet"}</strong><span>{complaints.length ? "Try another search or status." : "Residents file from the public portal. Launch the interview demo to explore sample work."}</span></div>}
           </section>
           <section className="panel" ref={details} tabIndex={-1} aria-label="Report details"><div className="panel-header"><div><h2 className="panel-title">Report details</h2><p className="panel-description">Decision support for staff</p></div></div>
-            {selected ? <div className="detail-content"><span className="eyebrow">Report {selected.id.slice(0, 8)}</span><h2 className="detail-title">{selected.title}</h2><span className={`badge ${selected.status}`}>{statusLabel[selected.status]}</span><p className="detail-text">{selected.description}</p><div className="detail-grid"><div className="detail-field"><span className="eyebrow">Location</span><strong>{selected.address}<br />{selected.borough}</strong></div><div className="detail-field"><span className="eyebrow">Submitted</span><strong>{when(selected.createdAt)}</strong></div><div className="detail-field"><span className="eyebrow">Last updated</span><strong>{when(selected.updatedAt)}</strong></div></div><div className="suggestion"><span className="eyebrow">Suggested routing · {selected.modelVersion === "keyword-rules" ? "original rules" : selected.modelVersion === "keyword-fallback" ? "keyword fallback" : "trained model"}</span><strong>{selected.suggestedCategory}</strong><p>{selected.confidence}% routing score. Confirm the category before dispatch.</p>
+            {selected ? <div className="detail-content"><span className="eyebrow">Report {selected.id.slice(0, 8)}</span><h2 className="detail-title">{selected.title}</h2><span className={`badge ${selected.status}`}>{statusLabel[selected.status]}</span><p className="detail-text">{selected.description}</p><div className="detail-grid"><div className="detail-field"><span className="eyebrow">Location</span><strong>{selected.address}<br />{selected.borough}</strong></div><div className="detail-field"><span className="eyebrow">Submitted</span><strong>{when(selected.createdAt)}</strong></div><div className="detail-field"><span className="eyebrow">Last updated</span><strong>{when(selected.updatedAt)}</strong></div></div><div className="report-operations"><strong>{selected.escalatedAt ? "SLA escalated" : selected.dueAt ? `SLA due ${when(selected.dueAt)}` : "SLA pending"}</strong>{selected.hasEvidence ? <a href={`/api/complaints/${selected.id}/evidence`} target="_blank" rel="noreferrer">View photo evidence ↗</a> : <span>No photo attached</span>}</div><div className="suggestion"><span className="eyebrow">Suggested routing · {selected.modelVersion === "keyword-rules" ? "original rules" : selected.modelVersion === "keyword-fallback" ? "keyword fallback" : "trained model"}</span><strong>{selected.suggestedCategory}</strong><p>{selected.confidence}% routing score. Confirm the category before dispatch.</p>
               {intakeReasons.length > 0 && <ul className="intake-reasons">{intakeReasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
               {duplicate && <button type="button" className="secondary-btn duplicate-link" onClick={() => {
                 resetQueue();
                 setSelectedId(duplicate.id);
               }}>Open matching report</button>}
               {selected.duplicateOf && !duplicate && <p>Matching report {selected.duplicateOf.slice(0, 8)} is outside this queue.</p>}
-            </div><div className="edit-section"><label htmlFor="category">Assigned category</label><select id="category" value={selected.category} disabled={busy} onChange={(event) => void update({ category: event.target.value })}>{CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></div><div className="detail-actions"><button type="button" className="secondary-btn" disabled={busy || selected.status === "review"} onClick={() => void update({ status: "review" })}>Move to review</button><button type="button" className="secondary-btn" disabled={busy || selected.status === "progress"} onClick={() => void update({ status: "progress" })}>Start progress</button><button type="button" className="primary-btn" disabled={busy || selected.status === "resolved"} onClick={() => void update({ status: "resolved" })}>Mark resolved</button></div></div> : <div className="empty"><strong>Select a report</strong><span>Details and routing suggestions appear here.</span></div>}
+            </div><div className="edit-section"><label htmlFor="category">Assigned category</label><select id="category" value={selected.category} disabled={busy || role !== "admin"} onChange={(event) => void update({ category: event.target.value })}>{CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select><button type="button" className="secondary-btn category-confirm" disabled={busy || Boolean(selected.categoryReviewedAt)} onClick={() => void update({ confirmCategory: true })}>{selected.categoryReviewedAt ? "Category checked" : "Confirm category"}</button></div><div className="detail-actions">{role === "admin" && <button type="button" className="secondary-btn" disabled={busy || selected.status === "review"} onClick={() => void update({ status: "review" })}>Move to review</button>}<button type="button" className="secondary-btn" disabled={busy || selected.status === "progress"} onClick={() => void update({ status: "progress" })}>Start progress</button><button type="button" className="primary-btn" disabled={busy || selected.status === "resolved"} onClick={() => void update({ status: "resolved" })}>Mark resolved</button></div>{!inDemo && <div className="audit-panel"><strong>Audit history</strong>{auditEvents.length ? <ul>{auditEvents.map((event, index) => <li key={`${event.created_at}-${index}`}><span>{event.action.replaceAll("_", " ")} · {event.actor}<small className="audit-details">{Object.entries(event.details).map(([key, value]) => `${key}: ${String(value)}`).join(" · ")}</small></span><small>{when(event.created_at)}</small></li>)}</ul> : <p>No recorded changes yet.</p>}</div>}</div> : <div className="empty"><strong>Select a report</strong><span>Details and routing suggestions appear here.</span></div>}
           </section>
         </div>
         <QueueInsights reports={complaints} ready={inDemo || (!loading && !error)} inDemo={inDemo} />

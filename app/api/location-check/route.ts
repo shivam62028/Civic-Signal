@@ -1,6 +1,8 @@
 import { checkLocation } from "../../../lib/location-check";
+import { rateLimit } from "../../../lib/rate-limit";
 
 export async function GET(request: Request) {
+  if (!await rateLimit(request, "location-check", 120, 3600)) return Response.json({ error: "Too many location checks. Try again later." }, { status: 429 });
   const url = new URL(request.url);
   const address = (url.searchParams.get("address") ?? "").trim();
   const borough = (url.searchParams.get("borough") ?? "").trim();
