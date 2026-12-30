@@ -6,8 +6,10 @@ export type WorkerSession = { username: string; role: WorkerRole; expires: numbe
 export const SESSION_COOKIE = "civic_worker_session";
 
 export function secureCookieAttribute(request: Request) {
-  const url = new URL(request.url);
-  const localHttp = url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  if (process.env.VERCEL) return "; Secure";
+  const protocol = request.headers.get("x-forwarded-proto")?.split(",")[0].trim() ?? new URL(request.url).protocol.slice(0, -1);
+  const host = request.headers.get("host") ?? new URL(request.url).host;
+  const localHttp = protocol === "http" && /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|app)(?::\d+)?$/i.test(host);
   return localHttp ? "" : "; Secure";
 }
 
